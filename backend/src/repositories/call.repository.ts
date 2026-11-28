@@ -209,6 +209,17 @@ class CallRepository extends BaseRepository<CallRow> {
       .orderBy('c.initiated_at', 'desc')
       .execute() as Promise<CallRow[]>;
   }
+
+  /** La llamada va por el SFU: anota el servidor y la sala. */
+  async setSfuRoom(id: string, serverHost: string, roomId: string): Promise<CallRow> {
+    const row = await this.db.updateTable('calls')
+      .set({ server_host: serverHost, room_id: roomId })
+      .where('id', '=', id)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return row as CallRow;
+  }
+
 }
 
 export default new CallRepository();

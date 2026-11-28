@@ -4,6 +4,7 @@ import { callsApi, conversationsApi } from '@/lib/endpoints';
 import { startRingtone } from '@/lib/sounds';
 import { audioConstraints, getDevicePrefs, setDevicePref, videoConstraints, type DevicePrefs } from '@/lib/mediaPrefs';
 import { useNotificationStore } from '@/stores/notificationStore';
+import type { SfuRoom } from '@/lib/sfuRoom';
 import type { CallType, InitiateCallRequest } from '@/types/call';
 
 /*
@@ -13,6 +14,10 @@ import type { CallType, InitiateCallRequest } from '@/types/call';
  * llamada por Socket.IO; el audio y el vídeo viajan directo entre navegadores.
  * Para cada par remoto se abre un RTCPeerConnection. Con N participantes cada
  * cliente mantiene N-1 conexiones (malla) — pensado para grupos pequeños.
+ *
+ * Las grupales con SFU configurado (`media_mode: 'sfu'`) mandan el audio y el
+ * vídeo por LiveKit (lib/sfuRoom.ts) en vez de la malla. El resto del ciclo
+ * (timbre, aceptar, quién entra/sale, mute) sigue igual por Socket.IO.
  */
 
 // Respaldo si el backend no responde: el STUN público que se usaba antes.
@@ -56,6 +61,8 @@ interface CallInfo {
   type: CallType;
   conversationId: string;
   isGroup: boolean;
+  /** Por dónde viaja el audio/vídeo; se sabe al entrar (POST /calls/:id/join). */
+  mediaMode?: 'sfu' | 'mesh';
   conversationName?: string | null;
   calleeIds?: string[];
 }
@@ -100,6 +107,17 @@ const camStreamIds = new Map<string, string>();
 let ringTimer: ReturnType<typeof setTimeout> | null = null;
 let durationTimer: ReturnType<typeof setInterval> | null = null;
 let stopRingtone: (() => void) | null = null;
+
+/** Sala del SFU (llamadas grupales con LiveKit). null = malla P2P. */
+let sfu: SfuRoom | null = null;
+/** Participantes con tile ya armado en modo SFU. */
+const sfuTiles = new Set<string>();
+/**
+ * Lo último que mandó el SFU de cada participante. Las pistas pueden llegar
+ * antes que el `call:peer-joined` del socket: se guardan y se aplican al armar
+ * el tile, así no aparece un tile suelto de alguien que ya se fue.
+ */
+const sfuStreams = new Map<string, { stream?: MediaStream; screenStream?: MediaStream | null }>();
 
 /** Última medición de calidad de la llamada; se reporta al colgar. */
 let lastQuality: { rtt_ms: number | null; jitter_ms: number | null; packet_loss_pct: number | null } | null = null;
@@ -215,6 +233,8 @@ interface CallState {
   speakerId: string | null;
   /** Cambia micrófono, cámara o parlante en plena llamada y lo recuerda. */
   switchDevice: (kind: keyof DevicePrefs, deviceId: string) => Promise<void>;
+  /** Pide cómo entrar (POST /calls/:id/join) y, si va por SFU, se conecta y publica. */
+  _connectSfu: (callId: string) => Promise<void>;
   _announceMediaState: () => void;
 
   attach: (userId: string) => void;
@@ -263,6 +283,28 @@ export const useCallStore = create<CallState>()((set, get) => ({
   elapsed: 0,
   autoAcceptCallId: null,
   speakerId: getDevicePrefs().audiooutput ?? null,
+  _connectSfu: async (callId) => {
+    const { data } = await callsApi.join(callId);
+    if (data.mode !== 'sfu' || !data.url || !data.token) {
+      set((s) => ({ call: s.call ? { ...s.call, mediaMode: 'mesh' } : s.call }));
+      return;
+    }
+    // livekit-client sólo hace falta en grupales por SFU: se baja recién acá.
+    const { SfuRoom } = await import('@/lib/sfuRoom');
+    const room = new SfuRoom({
+      onStreams: (uid, patch) => {
+        sfuStreams.set(uid, { ...sfuStreams.get(uid), ...patch });
+        if (get().participants[uid]) get()._upsertParticipant(uid, patch);
+      },
+      // Se cayó el SFU y LiveKit no pudo reconectar: la llamada no sigue.
+      onDisconnected: () => { if (get().call?.id === callId) get().hangup('error'); },
+    });
+    await room.connect(data.url, data.token);
+    sfu = room;
+    set((s) => ({ call: s.call ? { ...s.call, mediaMode: 'sfu' } : s.call }));
+    if (localStream) await room.publishStream(localStream);
+    if (screenStream) for (const track of screenStream.getVideoTracks()) await room.publish(track, 'screen');
+  },
 
   setAutoAccept: (callId) => set({ autoAcceptCallId: callId }),
 
@@ -284,6 +326,7 @@ export const useCallStore = create<CallState>()((set, get) => ({
       const track = isAudio ? fresh.getAudioTracks()[0] : fresh.getVideoTracks()[0];
       // Respeta el estado actual: si estaba silenciado, el micrófono nuevo también.
       track.enabled = old.enabled;
+      if (sfu) await sfu.replace(old, track);
       for (const pc of peers.values()) {
         const sender = pc.getSenders().find((sn) => sn.track === old);
         if (sender) await sender.replaceTrack(track);
@@ -389,6 +432,9 @@ export const useCallStore = create<CallState>()((set, get) => ({
         elapsed: 0,
       });
 
+      // Grupal por SFU: entramos a la sala ya mientras timbra.
+      if (callRow.media_mode === 'sfu') await get()._connectSfu(callId);
+
       socket()?.emit('call:start', {
         callId,
         conversationId,
@@ -444,13 +490,14 @@ export const useCallStore = create<CallState>()((set, get) => ({
       await loadIceConfig();
       const stream = await getLocalMedia(inc.type === 'video');
       localStream = stream;
+      const isGroup = (inc.participantIds?.length || 0) > 2;
       set({
         status: 'active',
         call: {
           id: inc.callId,
           type: inc.type,
           conversationId: inc.conversationId,
-          isGroup: (inc.participantIds?.length || 0) > 2,
+          isGroup,
           conversationName: inc.conversationName,
         },
         incoming: null,
@@ -459,6 +506,8 @@ export const useCallStore = create<CallState>()((set, get) => ({
         sharingScreen: false,
         startedAt: Date.now(),
       });
+      // Las grupales pueden ir por SFU: hay que preguntar antes de avisar que entramos.
+      if (isGroup) await get()._connectSfu(inc.callId);
       get()._startDurationTimer();
       socket()?.emit('call:accept', { callId: inc.callId });
     } catch {
@@ -521,6 +570,8 @@ export const useCallStore = create<CallState>()((set, get) => ({
     if (pc) { try { pc.close(); } catch { /* noop */ } peers.delete(uid); }
     pendingIce.delete(uid);
     camStreamIds.delete(uid);
+    sfuTiles.delete(uid);
+    sfuStreams.delete(uid);
     set((s) => {
       const next = { ...s.participants };
       delete next[uid];
@@ -538,7 +589,23 @@ export const useCallStore = create<CallState>()((set, get) => ({
   // la renegociación se dispara sola vía onnegotiationneeded, lo que cubre tanto
   // el establecimiento inicial como añadir la cámara a mitad de una llamada.
   _ensurePeer: (uid) => {
-    if (peers.has(uid) || uid === selfId) return peers.get(uid);
+    if (uid === selfId) return undefined;
+    // Con SFU no hay conexión por par: sólo el tile, con lo que ya mandó LiveKit.
+    if (sfu) {
+      if (!sfuTiles.has(uid)) {
+        sfuTiles.add(uid);
+        const info = get().directory[uid] || { display_name: '', avatar_url: null };
+        get()._upsertParticipant(uid, {
+          displayName: info.display_name || 'Participante',
+          avatar_url: info.avatar_url || null,
+          micOff: false,
+          camOff: false,
+          ...sfuStreams.get(uid),
+        });
+      }
+      return undefined;
+    }
+    if (peers.has(uid)) return peers.get(uid);
     const pc = new RTCPeerConnection(iceConfig) as NegotiatingPeerConnection;
     // El par con id menor es "polite": ante una colisión de ofertas cede.
     pc._polite = !shouldOffer(uid);
@@ -684,7 +751,10 @@ export const useCallStore = create<CallState>()((set, get) => ({
   toggleMute: () => {
     if (!localStream) return;
     const next = !get().micOff;
-    localStream.getAudioTracks().forEach((t) => { t.enabled = !next; });
+    localStream.getAudioTracks().forEach((t) => {
+      t.enabled = !next;
+      if (sfu) void sfu.setMuted(t, next);
+    });
     set({ micOff: next });
     socket()?.emit('call:media', { callId: get().call?.id, kind: 'audio', enabled: !next });
   },
@@ -698,6 +768,7 @@ export const useCallStore = create<CallState>()((set, get) => ({
         const cam = await navigator.mediaDevices.getUserMedia({ video: videoConstraints(getDevicePrefs().videoinput) });
         const track = cam.getVideoTracks()[0];
         localStream.addTrack(track);
+        if (sfu) await sfu.publish(track, 'video');
         for (const pc of peers.values()) pc.addTrack(track, localStream);
         set({ camOff: false, localStream: localStream });
         socket()?.emit('call:media', { callId: get().call?.id, kind: 'video', enabled: true });
@@ -705,7 +776,10 @@ export const useCallStore = create<CallState>()((set, get) => ({
       return;
     }
     const next = !get().camOff;
-    localStream.getVideoTracks().forEach((t) => { t.enabled = !next; });
+    localStream.getVideoTracks().forEach((t) => {
+      t.enabled = !next;
+      if (sfu) void sfu.setMuted(t, next);
+    });
     set({ camOff: next });
     socket()?.emit('call:media', { callId: get().call?.id, kind: 'video', enabled: !next });
   },
@@ -724,6 +798,7 @@ export const useCallStore = create<CallState>()((set, get) => ({
       screenStream = display;
       // El usuario corta desde la barra nativa del navegador.
       screenTrack.onended = () => { get()._stopScreenShare(); };
+      if (sfu) await sfu.publish(screenTrack, 'screen');
       for (const pc of peers.values()) pc.addTrack(screenTrack, screenStream);
       socket()?.emit('call:media', { callId: get().call?.id, kind: 'screen', enabled: true });
       set({ sharingScreen: true, screenStream: display });
@@ -733,6 +808,7 @@ export const useCallStore = create<CallState>()((set, get) => ({
   _stopScreenShare: () => {
     if (!screenStream) { set({ sharingScreen: false, screenStream: null }); return; }
     const track = screenStream.getVideoTracks()[0];
+    if (sfu && track) void sfu.unpublish(track);
     for (const pc of peers.values()) {
       const sender = pc.getSenders().find((s) => s.track === track);
       if (sender) { try { pc.removeTrack(sender); } catch { /* noop */ } }
@@ -775,6 +851,10 @@ export const useCallStore = create<CallState>()((set, get) => ({
     peers.clear();
     pendingIce.clear();
     camStreamIds.clear();
+    sfu?.disconnect();
+    sfu = null;
+    sfuTiles.clear();
+    sfuStreams.clear();
     if (localStream) {
       localStream.getTracks().forEach((t) => { try { t.stop(); } catch { /* noop */ } });
     }

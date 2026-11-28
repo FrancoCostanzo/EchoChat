@@ -13,6 +13,7 @@ import { toCallResponse, toMessageResponse, toCallHistoryItem } from '../models'
 import { storage } from '../config/storage';
 import { toCall, toConversation, toUser } from '../config/eventBus';
 import notificationService from './notification.service';
+import sfuService, { roomName } from './sfu.service';
 import type { CallRow } from '../models/call.model';
 import type { CallHistoryItem } from '../models/call.model';
 import type { InitiateCallRequest, UpdateParticipantRequest } from '../dtos/call.dto';
@@ -99,10 +100,27 @@ class CallService {
       await callRepository.addParticipant(call.id, pid);
     }
 
-    const participants = await callRepository.getParticipants(call.id);
-    call.participants = participants;
-    logger.info({ callId: call.id, type: data.type }, 'Call initiated');
-    return toCallResponse(call);
+    // Grupales (más de dos personas) por el SFU si está configurado; 1:1 sigue P2P.
+    let created: CallRow = call;
+    if (invitees.length > 1 && sfuService.enabled) {
+      created = await callRepository.setSfuRoom(call.id, config.livekit.url, roomName(call.id));
+    }
+
+    created.participants = await callRepository.getParticipants(call.id);
+    logger.info({ callId: call.id, type: data.type, sfu: !!created.room_id }, 'Call initiated');
+    return toCallResponse(created);
+  }
+
+  /**
+   * Datos para entrar a la llamada: con SFU, la URL y un token de LiveKit; sin
+   * SFU, `mesh` (el cliente arma la malla P2P como siempre).
+   */
+  async join(callId: string, user: Row<'users'>) {
+    const call = await this._findAsParticipant(callId, user.id);
+    if (TERMINAL_STATUSES.includes(call.status as string)) throw new BadRequestError('Call already ended');
+    if (!call.room_id || !sfuService.enabled) return { mode: 'mesh' as const };
+    const token = await sfuService.createToken(callId, { id: user.id, name: user.display_name || user.username });
+    return { mode: 'sfu' as const, url: config.livekit.url, token };
   }
 
   async getById(callId: string, userId: string) {

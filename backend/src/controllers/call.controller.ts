@@ -13,6 +13,10 @@ class CallController {
     res.json({ status: 'success', data: callService.getIceServers(req.user.id) });
   }
 
+  async join(req: AuthRequest, res: Response) {
+    res.json({ status: 'success', data: await callService.join(req.params.callId, req.user) });
+  }
+
   async recordQuality(req: AuthRequest, res: Response) {
     await callService.recordQuality(req.params.callId, req.user.id, req.body);
     res.json({ status: 'success', message: 'Recorded' });

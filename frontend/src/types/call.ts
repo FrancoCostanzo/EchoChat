@@ -20,6 +20,8 @@ export interface CallResponse {
   duration_seconds: number | null;
   end_reason: string | null;
   is_encrypted: boolean;
+  /** `sfu`: el audio/vídeo pasa por LiveKit (grupales); `mesh`: P2P entre navegadores. */
+  media_mode: 'sfu' | 'mesh';
   /** Resumen de calidad reportado al colgar (`avg_rtt_ms`, `max_jitter_ms`, `avg_packet_loss_pct`). */
   quality_stats: Record<string, number | string | null>;
   participants: unknown[];
@@ -74,4 +76,12 @@ export interface UpdateParticipantRequest {
   can_video?: boolean;
   can_share_screen?: boolean;
   is_muted_by_host?: boolean;
+}
+
+/** POST /calls/:id/join — cómo conectarse a la llamada. */
+export interface JoinCallResponse {
+  mode: 'sfu' | 'mesh';
+  /** Sólo con `sfu`: URL del servidor LiveKit y token de la sala. */
+  url?: string;
+  token?: string;
 }

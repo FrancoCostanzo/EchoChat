@@ -119,6 +119,16 @@ interface AppConfig {
   antivirus: { host: string; port: number; timeoutMs: number; required: boolean; maxBytes: number };
   /** Vista previa de links: el backend pide la página para leer título, descripción e imagen. */
   linkPreview: { enabled: boolean; allowPrivate: boolean; timeoutMs: number };
+  /**
+   * SFU LiveKit para llamadas grupales. Sin `url`/`apiKey`/`apiSecret` las grupales
+   * siguen por la malla P2P.
+   */
+  livekit: {
+    url: string;
+    apiUrl: string;
+    apiKey: string;
+    apiSecret: string;
+  };
   cors: { origins: string[] };
   rateLimit: { windowMs: number; max: number; passwordResetMax: number };
   log: { level: string };
@@ -366,6 +376,16 @@ const config: AppConfig = {
   appUrl: (process.env.APP_URL
     || parseCorsOrigins(process.env.CORS_ORIGIN).find((o) => o.startsWith('http'))
     || 'http://localhost:5173').replace(/\/$/, ''),
+
+  livekit: {
+    // URL que usan los navegadores (ws:// o wss://).
+    url: (process.env.LIVEKIT_URL || '').replace(/\/$/, ''),
+    // URL con la que el backend le habla a la API de LiveKit; por defecto la misma
+    // con http(s). En Docker suele ser la interna: http://livekit:7880.
+    apiUrl: (process.env.LIVEKIT_API_URL || (process.env.LIVEKIT_URL || '').replace(/^ws/, 'http')).replace(/\/$/, ''),
+    apiKey: process.env.LIVEKIT_API_KEY || '',
+    apiSecret: process.env.LIVEKIT_API_SECRET || '',
+  },
 
   linkPreview: {
     enabled: process.env.LINK_PREVIEW_ENABLED !== 'false',

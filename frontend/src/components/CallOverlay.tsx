@@ -158,7 +158,7 @@ function IncomingCall() {
           <div className="flex flex-col items-center gap-1.5">
             <Button
               isIconOnly
-              onPress={accept}
+              onPress={() => { void accept(); }}
               className="h-14 w-14 rounded-full bg-success text-white shadow-lg transition-transform hover:scale-105"
               aria-label={t('call.accept')}
             >
