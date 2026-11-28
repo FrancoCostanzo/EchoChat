@@ -5,7 +5,7 @@ import { startRingtone } from '@/lib/sounds';
 import { audioConstraints, getDevicePrefs, setDevicePref, videoConstraints, type DevicePrefs } from '@/lib/mediaPrefs';
 import { useNotificationStore } from '@/stores/notificationStore';
 import type { SfuRoom } from '@/lib/sfuRoom';
-import type { CallType, InitiateCallRequest } from '@/types/call';
+import type { CallRecordingState, CallType, InitiateCallRequest } from '@/types/call';
 
 /*
  * callStore — Llamadas de voz/vídeo 1:1 y grupales sobre WebRTC (malla P2P).
@@ -233,6 +233,15 @@ interface CallState {
   speakerId: string | null;
   /** Cambia micrófono, cámara o parlante en plena llamada y lo recuerda. */
   switchDevice: (kind: keyof DevicePrefs, deviceId: string) => Promise<void>;
+  /** Grabación en curso (sólo llamadas por SFU); todos ven el aviso. */
+  recording: CallRecordingState | null;
+  /** Si este usuario puede grabar esta llamada. */
+  canRecord: boolean;
+  /** La última grabación falló en el servidor (Egress); el overlay avisa y lo limpia. */
+  recordingFailed: boolean;
+  clearRecordingFailed: () => void;
+  startRecording: () => Promise<void>;
+  stopRecording: () => Promise<void>;
   /** Pide cómo entrar (POST /calls/:id/join) y, si va por SFU, se conecta y publica. */
   _connectSfu: (callId: string) => Promise<void>;
   _announceMediaState: () => void;
@@ -283,8 +292,28 @@ export const useCallStore = create<CallState>()((set, get) => ({
   elapsed: 0,
   autoAcceptCallId: null,
   speakerId: getDevicePrefs().audiooutput ?? null,
+  recording: null,
+  canRecord: false,
+  recordingFailed: false,
+  clearRecordingFailed: () => set({ recordingFailed: false }),
+
+  startRecording: async () => {
+    const id = get().call?.id;
+    if (!id) return;
+    const { data } = await callsApi.startRecording(id);
+    set({ recording: data });
+  },
+
+  stopRecording: async () => {
+    const id = get().call?.id;
+    if (!id) return;
+    await callsApi.stopRecording(id);
+    set({ recording: null });
+  },
+
   _connectSfu: async (callId) => {
     const { data } = await callsApi.join(callId);
+    set({ recording: data.recording, canRecord: data.can_record });
     if (data.mode !== 'sfu' || !data.url || !data.token) {
       set((s) => ({ call: s.call ? { ...s.call, mediaMode: 'mesh' } : s.call }));
       return;
@@ -364,6 +393,9 @@ export const useCallStore = create<CallState>()((set, get) => ({
     sock.on('call:rejected', ({ userId: uid, reason }: { userId: string; reason: string }) => get()._onRejected(uid, reason));
     sock.on('call:cancelled', ({ callId }: { callId?: string }) => get()._onCancelled(callId));
     sock.on('call:media', ({ userId: uid, kind, enabled }: { userId: string; kind: 'audio' | 'video' | 'screen'; enabled: boolean }) => get()._onRemoteMedia(uid, kind, enabled));
+    sock.on('call:recording', ({ callId, recording, failed }: { callId: string; recording: CallRecordingState | null; failed?: boolean }) => {
+      if (get().call?.id === callId) set({ recording, ...(failed && { recordingFailed: true }) });
+    });
   },
 
   detach: () => {
@@ -371,7 +403,7 @@ export const useCallStore = create<CallState>()((set, get) => ({
     if (sock) {
       [
         'call:incoming', 'call:peers', 'call:peer-joined', 'call:peer-left',
-        'call:signal', 'call:rejected', 'call:cancelled', 'call:media',
+        'call:signal', 'call:rejected', 'call:cancelled', 'call:media', 'call:recording',
       ].forEach((ev) => sock.off(ev));
     }
     attached = false;
@@ -872,6 +904,8 @@ export const useCallStore = create<CallState>()((set, get) => ({
       sharingScreen: false,
       startedAt: null,
       elapsed: 0,
+      recording: null,
+      canRecord: false,
     });
   },
 }));

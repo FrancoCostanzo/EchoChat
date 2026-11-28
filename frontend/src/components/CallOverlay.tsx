@@ -1,7 +1,7 @@
 import { useEffect, useRef, useMemo, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Button, Dropdown, Header, Label, Tooltip } from '@heroui/react';
+import { Button, Dropdown, Header, Label, Tooltip, toast } from '@heroui/react';
 import {
   Phone,
   PhoneOff,
@@ -16,6 +16,8 @@ import {
   Minimize2,
   Settings2,
   Check,
+  Circle,
+  Square,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { canChooseSpeaker, type DevicePrefs } from '@/lib/mediaPrefs';
@@ -183,7 +185,28 @@ function ActiveCall() {
   const {
     status, call, participants, localStream, screenStream, micOff, camOff, sharingScreen, elapsed,
     toggleMute, toggleCamera, toggleScreenShare, hangup,
+    recording, canRecord, startRecording, stopRecording, recordingFailed, clearRecordingFailed,
   } = useCallStore();
+  const [recordBusy, setRecordBusy] = useState(false);
+
+  useEffect(() => {
+    if (!recordingFailed) return;
+    toast.danger(t('call.recording.failed'));
+    clearRecordingFailed();
+  }, [recordingFailed, clearRecordingFailed, t]);
+
+  const toggleRecording = async () => {
+    setRecordBusy(true);
+    try {
+      if (recording) await stopRecording();
+      else await startRecording();
+    } catch {
+      toast.danger(t(recording ? 'call.recording.stopError' : 'call.recording.startError'));
+    } finally {
+      setRecordBusy(false);
+    }
+  };
+  const recordedByMe = recording?.started_by?.id === self?.id;
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -275,6 +298,12 @@ function ActiveCall() {
           <p className="flex items-center gap-1.5 text-[13px] text-ink-100">
             {isVideo ? <Video size={13} /> : <Phone size={13} />}
             {subtitle}
+            {recording && (
+              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-echo-dnd/20 px-2 py-0.5 text-[11px] font-semibold text-echo-dnd">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-echo-dnd" />
+                {t('call.recording.active')}
+              </span>
+            )}
           </p>
         </div>
         <Tooltip>
@@ -292,6 +321,19 @@ function ActiveCall() {
           </Tooltip.Content>
         </Tooltip>
       </div>
+
+      {/* Aviso de grabación: consentimiento por aviso, quien no quiere quedar grabado sale. */}
+      {recording && !recordedByMe && (
+        <div className="flex shrink-0 items-center gap-3 border-b border-echo-dnd/30 bg-echo-dnd/10 px-5 py-2 text-[13px] text-foreground">
+          <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-echo-dnd" />
+          <span className="min-w-0 flex-1">
+            {t('call.recording.notice', { name: recording.started_by?.display_name || t('call.participant') })}
+          </span>
+          <Button size="sm" variant="ghost" className="shrink-0 text-echo-dnd" onPress={() => hangup('hangup')}>
+            {t('call.recording.leave')}
+          </Button>
+        </div>
+      )}
 
       {/* Tiles */}
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
@@ -347,6 +389,25 @@ function ActiveCall() {
           highlightWhenActive
         />
         <CallDeviceMenu />
+        {(canRecord || recordedByMe) && (
+          <Tooltip>
+            <Button
+              isIconOnly
+              isPending={recordBusy}
+              onPress={() => { void toggleRecording(); }}
+              aria-label={recording ? t('call.recording.stop') : t('call.recording.start')}
+              className={[
+                'h-12 w-12 rounded-full shadow-md transition-transform hover:scale-105',
+                recording ? 'bg-echo-dnd text-white' : 'bg-ink-700 text-foreground hover:bg-ink-600',
+              ].join(' ')}
+            >
+              {recording ? <Square size={18} fill="currentColor" /> : <Circle size={20} className="text-echo-dnd" fill="currentColor" />}
+            </Button>
+            <Tooltip.Content placement="top">
+              <p>{recording ? t('call.recording.stop') : t('call.recording.start')}</p>
+            </Tooltip.Content>
+          </Tooltip>
+        )}
         <Button
           isIconOnly
           onPress={() => hangup('hangup')}

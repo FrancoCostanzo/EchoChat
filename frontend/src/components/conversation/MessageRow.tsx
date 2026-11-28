@@ -385,6 +385,16 @@ const MessageRow = memo(function MessageRow({ message, isOwn, isDirect, isFirstI
                 <LinkPreviewCard preview={message.link_preview} variant={isOwn ? 'own' : 'other'} />
               )}
 
+              {meta?.call_recording && (
+                <span className={[
+                  'mb-1 inline-flex items-center gap-1.5 text-[12px] font-medium',
+                  isOwn ? 'echo-on-accent opacity-90' : 'text-ink-100',
+                ].join(' ')}>
+                  <span className="h-2 w-2 rounded-full bg-echo-dnd" />
+                  {t('call.recording.message')}
+                </span>
+              )}
+
               {/* Attachments */}
               {message.attachments?.length > 0 && (
                 <div className={`flex flex-col items-start gap-2 ${message.body ? 'mt-2' : ''}`}>

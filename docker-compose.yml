@@ -198,6 +198,29 @@ services:
     networks:
       - echochat
 
+  # ── LiveKit Egress: grabación de llamadas (perfil: recording) ────────────
+  # Arma un MP4 con la grilla de la llamada y lo sube al bucket de grabaciones
+  # (necesita STORAGE_DRIVER=s3). Usa Chrome por dentro: ~2 GB de RAM por
+  # grabación en curso. En el .env: LIVEKIT_RECORDING_ENABLED=true y, si Egress
+  # no llega al S3 por el mismo host que el backend, LIVEKIT_EGRESS_S3_ENDPOINT.
+  egress:
+    image: livekit/egress:latest
+    container_name: echochat-egress
+    profiles: ["recording"]
+    restart: unless-stopped
+    cap_add:
+      - SYS_ADMIN
+    environment:
+      EGRESS_CONFIG_BODY: |
+        api_key: ${LIVEKIT_API_KEY:-}
+        api_secret: ${LIVEKIT_API_SECRET:-}
+        ws_url: ws://livekit:7880
+        redis:
+          address: redis:6379
+        health_port: 8080
+    networks:
+      - echochat
+
 networks:
   echochat:
     driver: bridge

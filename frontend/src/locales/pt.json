@@ -1347,6 +1347,17 @@
       "microphone": "Microfone",
       "camera": "Câmera",
       "speaker": "Alto-falante"
+    },
+    "recording": {
+      "start": "Gravar chamada",
+      "stop": "Parar gravação",
+      "active": "Gravando",
+      "notice": "{{name}} está gravando esta chamada. Se você não quiser ser gravado, saia da chamada.",
+      "leave": "Sair",
+      "startError": "Não foi possível começar a gravar",
+      "stopError": "Não foi possível parar a gravação",
+      "message": "Gravação da chamada",
+      "failed": "A gravação falhou e não foi salva"
     }
   },
   "schedule": {

@@ -8,6 +8,7 @@ import type { UpdateParticipantRequest } from '../dtos/call.dto';
 
 type CallRow = Row<'calls'>;
 type ParticipantRow = Row<'call_participants'>;
+export type RecordingRow = Row<'call_recordings'>;
 
 /** Participante con los datos del usuario que trae el JOIN. */
 export type ParticipantWithUser = ParticipantRow & {
@@ -220,6 +221,61 @@ class CallRepository extends BaseRepository<CallRow> {
     return row as CallRow;
   }
 
+  // ── Grabaciones (LiveKit Egress) ──────────────────────────────────────────
+
+  async createRecording(
+    { call_id, started_by, egress_id, consented_by }: {
+      call_id: string; started_by: string; egress_id: string; consented_by: string[];
+    },
+  ): Promise<RecordingRow> {
+    const row = await this.db.insertInto('call_recordings')
+      .values({ call_id, started_by, egress_id, consented_by: json(consented_by), status: 'recording' })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return row as RecordingRow;
+  }
+
+  /** La grabación en curso (o terminando de procesarse) de una llamada. */
+  async findActiveRecording(callId: string): Promise<RecordingRow | null> {
+    const row = await this.db.selectFrom('call_recordings').selectAll()
+      .where('call_id', '=', callId)
+      .where('status', '=', 'recording')
+      .orderBy('started_at', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    return (row as RecordingRow | undefined) ?? null;
+  }
+
+  async findRecordingByEgress(egressId: string): Promise<RecordingRow | null> {
+    const row = await this.db.selectFrom('call_recordings').selectAll()
+      .where('egress_id', '=', egressId)
+      .executeTakeFirst();
+    return (row as RecordingRow | undefined) ?? null;
+  }
+
+  async updateRecording(
+    id: string,
+    patch: { status?: string; object_id?: string | null; error?: string | null; ended?: boolean },
+  ): Promise<RecordingRow> {
+    const { ended, ...rest } = patch;
+    const row = await this.db.updateTable('call_recordings')
+      .set({ ...rest, ...(ended && { ended_at: now() }) })
+      .where('id', '=', id)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return row as RecordingRow;
+  }
+
+  /** Suma a `consented_by` a quien entra con la grabación ya en marcha (vio el aviso). */
+  async addConsent(id: string, userId: string): Promise<void> {
+    const row = await this.db.selectFrom('call_recordings').select('consented_by').where('id', '=', id).executeTakeFirst();
+    const current = (row?.consented_by as string[] | null) ?? [];
+    if (current.includes(userId)) return;
+    await this.db.updateTable('call_recordings')
+      .set({ consented_by: json([...current, userId]) })
+      .where('id', '=', id)
+      .execute();
+  }
 }
 
 export default new CallRepository();

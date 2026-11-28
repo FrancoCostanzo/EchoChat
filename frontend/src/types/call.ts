@@ -78,10 +78,20 @@ export interface UpdateParticipantRequest {
   is_muted_by_host?: boolean;
 }
 
+/** Grabación en curso de una llamada (aviso visible para todos). */
+export interface CallRecordingState {
+  id: string;
+  started_at: string | null;
+  started_by: { id: string; display_name: string } | null;
+}
+
 /** POST /calls/:id/join — cómo conectarse a la llamada. */
 export interface JoinCallResponse {
   mode: 'sfu' | 'mesh';
   /** Sólo con `sfu`: URL del servidor LiveKit y token de la sala. */
   url?: string;
   token?: string;
+  recording: CallRecordingState | null;
+  /** Si este usuario puede grabar (permiso + SFU + Egress configurados). */
+  can_record: boolean;
 }

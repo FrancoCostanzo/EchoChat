@@ -121,13 +121,15 @@ interface AppConfig {
   linkPreview: { enabled: boolean; allowPrivate: boolean; timeoutMs: number };
   /**
    * SFU LiveKit para llamadas grupales. Sin `url`/`apiKey`/`apiSecret` las grupales
-   * siguen por la malla P2P.
+   * siguen por la malla P2P. `recording` necesita además el servicio Egress.
    */
   livekit: {
     url: string;
     apiUrl: string;
     apiKey: string;
     apiSecret: string;
+    recording: boolean;
+    egressS3Endpoint: string;
   };
   cors: { origins: string[] };
   rateLimit: { windowMs: number; max: number; passwordResetMax: number };
@@ -385,6 +387,10 @@ const config: AppConfig = {
     apiUrl: (process.env.LIVEKIT_API_URL || (process.env.LIVEKIT_URL || '').replace(/^ws/, 'http')).replace(/\/$/, ''),
     apiKey: process.env.LIVEKIT_API_KEY || '',
     apiSecret: process.env.LIVEKIT_API_SECRET || '',
+    recording: process.env.LIVEKIT_RECORDING_ENABLED === 'true',
+    // Cómo llega Egress al S3/MinIO donde deja el archivo (puede no ser el mismo
+    // host que usa el backend: dentro de Docker, http://minio:9000).
+    egressS3Endpoint: process.env.LIVEKIT_EGRESS_S3_ENDPOINT || '',
   },
 
   linkPreview: {

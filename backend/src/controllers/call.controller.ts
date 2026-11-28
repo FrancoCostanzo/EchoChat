@@ -1,6 +1,7 @@
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { StatusCodes } from 'http-status-codes';
 import { callService } from '../services';
+import { UnauthorizedError } from '../errors';
 import { qInt, qStr, type AuthRequest } from '../types/http';
 
 class CallController {
@@ -15,6 +16,25 @@ class CallController {
 
   async join(req: AuthRequest, res: Response) {
     res.json({ status: 'success', data: await callService.join(req.params.callId, req.user) });
+  }
+
+  async startRecording(req: AuthRequest, res: Response) {
+    res.status(201).json({ status: 'success', data: await callService.startRecording(req.params.callId, req.user) });
+  }
+
+  async stopRecording(req: AuthRequest, res: Response) {
+    res.json({ status: 'success', data: await callService.stopRecording(req.params.callId, req.user) });
+  }
+
+  /** Webhook de LiveKit: sin sesión, lo autentica la firma (header Authorization). */
+  async sfuWebhook(req: Request, res: Response) {
+    const body = typeof req.body === 'string' ? req.body : '';
+    try {
+      await callService.handleSfuWebhook(body, req.get('authorization'));
+    } catch (err) {
+      throw new UnauthorizedError((err as Error).message || 'Invalid webhook');
+    }
+    res.json({ status: 'success' });
   }
 
   async recordQuality(req: AuthRequest, res: Response) {
