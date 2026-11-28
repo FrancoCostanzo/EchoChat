@@ -1348,6 +1348,11 @@
       "camera": "Camera",
       "speaker": "Speaker"
     },
+    "preview": {
+      "title": "Before you join",
+      "join": "Join",
+      "cancel": "Decline"
+    },
     "recording": {
       "start": "Record call",
       "stop": "Stop recording",

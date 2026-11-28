@@ -24,6 +24,7 @@ import { canChooseSpeaker, type DevicePrefs } from '@/lib/mediaPrefs';
 import { useCallStore } from '@/stores/callStore';
 import { useAuthStore } from '@/stores/authStore';
 import UserAvatar from '@/components/UserAvatar';
+import CallPreJoin from '@/components/CallPreJoin';
 
 interface VideoTileProps {
   camStream?: MediaStream | null;
@@ -119,10 +120,43 @@ function IncomingCall() {
   const incoming = useCallStore((s) => s.incoming);
   const accept = useCallStore((s) => s.acceptCall);
   const reject = useCallStore((s) => s.rejectCall);
+  const silence = useCallStore((s) => s.silenceRingtone);
+  const [previewing, setPreviewing] = useState(false);
 
   if (!incoming) return null;
   const from = incoming.from;
   const isVideo = incoming.type === 'video';
+  // En una grupal se entra a una sala con varios: antes se elige cómo aparecer.
+  const isGroup = (incoming.participantIds?.length || 0) > 2;
+
+  const onAccept = () => {
+    if (isGroup) {
+      silence();
+      setPreviewing(true);
+      return;
+    }
+    void accept();
+  };
+
+  if (previewing) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, scale: 0.97 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.97 }}
+        transition={{ duration: 0.2 }}
+        className="pointer-events-auto w-[26rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-3xl border border-white/10 bg-ink-850/95 p-5 shadow-2xl backdrop-blur-xl"
+      >
+        <p className="echo-display mb-1 text-lg font-semibold">{t('call.preview.title')}</p>
+        <p className="mb-4 text-sm text-ink-100">{incoming.conversationName || from.display_name || t('call.title')}</p>
+        <CallPreJoin
+          withVideo={isVideo}
+          onJoin={(opts) => { void accept(opts); }}
+          onCancel={reject}
+        />
+      </motion.div>
+    );
+  }
 
   return (
     <motion.div
@@ -160,7 +194,7 @@ function IncomingCall() {
           <div className="flex flex-col items-center gap-1.5">
             <Button
               isIconOnly
-              onPress={() => { void accept(); }}
+              onPress={onAccept}
               className="h-14 w-14 rounded-full bg-success text-white shadow-lg transition-transform hover:scale-105"
               aria-label={t('call.accept')}
             >

@@ -1348,6 +1348,11 @@
       "camera": "Cámara",
       "speaker": "Parlante"
     },
+    "preview": {
+      "title": "Antes de entrar",
+      "join": "Unirme",
+      "cancel": "Rechazar"
+    },
     "recording": {
       "start": "Grabar llamada",
       "stop": "Detener grabación",

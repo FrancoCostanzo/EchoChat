@@ -257,7 +257,13 @@ interface CallState {
     self?: { display_name?: string; avatar_url?: string | null };
   }) => Promise<void>;
   _onIncoming: (payload: IncomingCall) => void;
-  acceptCall: () => Promise<void>;
+  /**
+   * Atender. Desde la vista previa de una grupal llega el stream ya abierto y el
+   * estado de micrófono/cámara elegido ahí.
+   */
+  acceptCall: (opts?: { stream?: MediaStream; micOff?: boolean; camOff?: boolean }) => Promise<void>;
+  /** Corta el tono de una llamada entrante (al abrir la vista previa). */
+  silenceRingtone: () => void;
   rejectCall: () => void;
   hangup: (reason?: string) => void;
   _onPeers: (userIds: string[]) => void;
@@ -514,13 +520,20 @@ export const useCallStore = create<CallState>()((set, get) => ({
     }
   },
 
-  acceptCall: async () => {
+  acceptCall: async (opts) => {
     const inc = get().incoming;
     if (!inc) return;
     silenceRingtone();
     try {
       await loadIceConfig();
-      const stream = await getLocalMedia(inc.type === 'video');
+      const stream = opts?.stream ?? await getLocalMedia(inc.type === 'video');
+      const media = opts?.stream
+        ? { micOff: Boolean(opts.micOff), camOff: Boolean(opts.camOff) || stream.getVideoTracks().length === 0 }
+        : initialMediaState(inc.type);
+      if (opts?.stream) {
+        stream.getAudioTracks().forEach((tr) => { tr.enabled = !media.micOff; });
+        stream.getVideoTracks().forEach((tr) => { tr.enabled = !media.camOff; });
+      }
       localStream = stream;
       const isGroup = (inc.participantIds?.length || 0) > 2;
       set({
@@ -534,7 +547,7 @@ export const useCallStore = create<CallState>()((set, get) => ({
         },
         incoming: null,
         localStream: stream,
-        ...initialMediaState(inc.type),
+        ...media,
         sharingScreen: false,
         startedAt: Date.now(),
       });
@@ -546,6 +559,8 @@ export const useCallStore = create<CallState>()((set, get) => ({
       get().rejectCall();
     }
   },
+
+  silenceRingtone: () => silenceRingtone(),
 
   rejectCall: () => {
     const inc = get().incoming;
