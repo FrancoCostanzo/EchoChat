@@ -1347,6 +1347,22 @@
       "microphone": "Microphone",
       "camera": "Camera",
       "speaker": "Speaker"
+    },
+    "preview": {
+      "title": "Before you join",
+      "join": "Join",
+      "cancel": "Decline"
+    },
+    "recording": {
+      "start": "Record call",
+      "stop": "Stop recording",
+      "active": "Recording",
+      "notice": "{{name}} is recording this call. If you do not want to be recorded, leave the call.",
+      "leave": "Leave",
+      "startError": "Could not start recording",
+      "stopError": "Could not stop recording",
+      "message": "Call recording",
+      "failed": "The recording failed and was not saved"
     }
   },
   "schedule": {

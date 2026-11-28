@@ -13,7 +13,7 @@
 | 2 | Notificaciones push + email | 🟡 En progreso (UI 2.3 ✅) |
 | 3 | Broadcasts completos | 🟡 En progreso (3.1–3.4 base ✅) |
 | 4 | Pipeline de media seguro | ✅ Hecho (miniaturas de video pendientes) |
-| 5 | Llamadas WebRTC reales | 🟡 En progreso (malla P2P ✅) |
+| 5 | Llamadas WebRTC reales | ✅ Hecho |
 | 6 | Mensajería ya modelada (quick wins) | ✅ Hecho |
 | 7 | Panel de administración | ✅ Hecho (base) |
 | 8 | Formato enriquecido y contenido | ✅ Hecho |
@@ -251,9 +251,9 @@ Resolución de preferencias de lo más específico a lo más general:
 |---|---|---|---|---|
 | 5.1 | Señalización por Socket.IO: offer/answer/ICE, `call:incoming`/`call:status`. | M (3-4d) | — | ✅ (malla P2P) |
 | 5.1b | **Autorización de la señalización** (validar participantes en cada evento). | S (1-2d) | 5.1 | ✅ |
-| 5.2 | SFU para grupales (mediasoup/LiveKit/Janus), usando `server_host`/`room_id`. | L (8-10d) | 5.1 | ⬜ |
+| 5.2 | SFU para grupales (mediasoup/LiveKit/Janus), usando `server_host`/`room_id`. | L (8-10d) | 5.1 | ✅ LiveKit |
 | 5.3 | UI de llamada: mute/cámara/screen-share, controles de host. | L (6-8d) | 5.1 | ✅ base |
-| 5.4 | Grabación con consentimiento (`call_recordings`, `consented_by`). | M (3d) | 5.2, Fase 4 | ⬜ |
+| 5.4 | Grabación con consentimiento (`call_recordings`, `consented_by`). | M (3d) | 5.2, Fase 4 | ✅ |
 | 5.5 | **TURN propio (coturn)** con credenciales efímeras servidas por el backend. | S–M (2d) | 5.1 | ✅ |
 | 5.6 | **Preferencias de llamadas** + cambio de dispositivo en llamada. | M (3-4d) | 2.0 | ✅ |
 
@@ -296,10 +296,34 @@ Resolución de preferencias de lo más específico a lo más general:
   avisado a los pares, y calidad (RTT, jitter, pérdida) muestreada cada 5 s y reportada al colgar
   (`POST /calls/:id/quality` → `calls.quality_stats`). Tests en
   `backend/tests/llamadasPreferencias.test.ts`.
-- ⬜ **Pendiente de 5.6:** vista previa antes de entrar a una llamada grupal (hoy se aplican
-  "entrar silenciado / sin cámara", que cubren el caso más común).
+- ✅ **Vista previa (5.6):** al atender una grupal, `CallPreJoin` muestra la cámara, el nivel del
+  micrófono y los selectores de dispositivo (`DeviceSelect`, compartido con Ajustes); se entra
+  con micrófono/cámara como se dejaron ahí, y el stream de la vista previa es el de la llamada.
+- ✅ **5.2 SFU (LiveKit)** — las llamadas de más de dos personas van por LiveKit si está
+  configurado (`LIVEKIT_URL` + claves); las 1:1 siguen P2P, y sin LiveKit las grupales usan la
+  malla de siempre. `calls.server_host`/`room_id` marcan la sala (`call-<id>`) y la respuesta
+  trae `media_mode`. `POST /calls/:id/join` (sólo participantes) da URL + token de la sala
+  (identidad = user id, 2 h, sin data channel). En el cliente, `lib/sfuRoom.ts` reemplaza las
+  `RTCPeerConnection`: el timbre, entrar/salir y el mute siguen por Socket.IO, así
+  `CallOverlay` no cambió. Publica cámara/micro/pantalla, mute real (deja de mandar),
+  `replaceTrack` al cambiar de dispositivo, adaptive stream + dynacast. `livekit-client` se
+  carga diferido (chunk aparte). Servicio `livekit` en docker-compose (perfil `sfu`, necesita
+  Redis).
+- ✅ **5.4 Grabación** — LiveKit Egress (room composite en grilla → MP4 al bucket
+  `messaging-recordings`; necesita `STORAGE_DRIVER=s3`). Permiso `calls.record`.
+  Consentimiento **por aviso** (decisión de producto): al grabar todos ven el indicador y un
+  aviso con "Salir"; quedan en `consented_by` los presentes y quien entra después (al entrar
+  ve el aviso). Migración `004_call_recordings_egress` (`egress_id`, `status`
+  recording/processing/ready/failed, `error`, `object_id` nullable). El webhook firmado de
+  LiveKit (`POST /api/calls/sfu/webhook`, cuerpo crudo) registra el storage object y deja el
+  vídeo en el chat como mensaje de quien grabó; si Egress falla, queda `failed` y se avisa.
+  Servicio `egress` en docker-compose (perfil `recording`). Tests en
+  `backend/tests/llamadasSfu.test.ts`; probado de punta a punta con 3 navegadores, LiveKit 1.13
+  y Egress reales (grabación de 31 s subida a MinIO y publicada en el chat).
+- **Pendiente:** controles de host sobre el SFU (silenciar/expulsar a otro vía la API de
+  LiveKit) y elegir el layout de la grabación.
 
-**Orden:** 5.1b → 2.0 → 2.1 → 2.2 → 5.5 → 5.6 (hecho), luego 5.2 (SFU) y 5.4 (grabación).
+**Orden:** 5.1b → 2.0 → 2.1 → 2.2 → 5.5 → 5.6 → 5.2 (SFU) → 5.4 (grabación). Todo hecho.
 
 ## FASE 6 — Mensajería ya modelada (quick wins)
 

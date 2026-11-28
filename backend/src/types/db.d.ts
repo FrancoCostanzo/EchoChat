@@ -116,12 +116,15 @@ export interface CallRecordings {
   call_id: string;
   consented_by: Json | null;
   created_at: Generated<Timestamp | null>;
+  egress_id: string | null;
   ended_at: Timestamp | null;
+  error: string | null;
   id: Generated<string>;
   is_available: Generated<boolean | null>;
-  object_id: string;
+  object_id: string | null;
   started_at: Generated<Timestamp | null>;
   started_by: string | null;
+  status: Generated<string>;
 }
 
 export interface Calls {

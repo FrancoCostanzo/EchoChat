@@ -1347,6 +1347,22 @@
       "microphone": "Micrófono",
       "camera": "Cámara",
       "speaker": "Parlante"
+    },
+    "preview": {
+      "title": "Antes de entrar",
+      "join": "Unirme",
+      "cancel": "Rechazar"
+    },
+    "recording": {
+      "start": "Grabar llamada",
+      "stop": "Detener grabación",
+      "active": "Grabando",
+      "notice": "{{name}} está grabando esta llamada. Si no querés quedar grabado, salí de la llamada.",
+      "leave": "Salir",
+      "startError": "No se pudo empezar a grabar",
+      "stopError": "No se pudo detener la grabación",
+      "message": "Grabación de la llamada",
+      "failed": "La grabación falló y no se guardó"
     }
   },
   "schedule": {

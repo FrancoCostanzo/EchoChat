@@ -29,6 +29,7 @@ import type { CreateGameRequest, GameMoveRequest, GameResponse } from '@/types/g
 import type {
   CallResponse, CallParticipantResponse, CallHistoryItem,
   InitiateCallRequest, UpdateCallStatusRequest, UpdateParticipantRequest,
+  JoinCallResponse, CallRecordingState,
 } from '@/types/call';
 import type { StorageObjectResponse } from '@/types/storage';
 import type {
@@ -179,6 +180,9 @@ export const callsApi = {
   getHistory: (params?: ApiParams) => api.get<ApiEnvelope<CallHistoryItem[]>>('/calls/history', params),
   getIceServers: () => api.get<ApiEnvelope<{ ice_servers: RTCIceServer[]; ttl_seconds: number }>>('/calls/ice-servers'),
   recordQuality: (callId: string, data: { rtt_ms: number | null; jitter_ms: number | null; packet_loss_pct: number | null }) => api.post<ApiMessageEnvelope>(`/calls/${callId}/quality`, data),
+  join: (callId: string) => api.post<ApiEnvelope<JoinCallResponse>>(`/calls/${callId}/join`),
+  startRecording: (callId: string) => api.post<ApiEnvelope<CallRecordingState>>(`/calls/${callId}/recording`),
+  stopRecording: (callId: string) => api.delete<ApiEnvelope<{ stopped: boolean }>>(`/calls/${callId}/recording`),
 };
 
 export const storageApi = {

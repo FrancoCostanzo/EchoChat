@@ -55,4 +55,6 @@ export interface MessageMetadata extends CallEventMetadata {
   label?: string | null;
   /** Mensaje de contacto: sólo la referencia al usuario. */
   user_id?: string;
+  /** Grabación de una llamada que deja el servidor al terminar Egress. */
+  call_recording?: { call_id: string; recording_id: string };
 }

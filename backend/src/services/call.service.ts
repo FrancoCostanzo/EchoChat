@@ -13,6 +13,10 @@ import { toCallResponse, toMessageResponse, toCallHistoryItem } from '../models'
 import { storage } from '../config/storage';
 import { toCall, toConversation, toUser } from '../config/eventBus';
 import notificationService from './notification.service';
+import storageService from './storage.service';
+import messageService from './message.service';
+import sfuService, { roomName, RECORDINGS_BUCKET } from './sfu.service';
+import { storageRepository } from '../repositories';
 import type { CallRow } from '../models/call.model';
 import type { CallHistoryItem } from '../models/call.model';
 import type { InitiateCallRequest, UpdateParticipantRequest } from '../dtos/call.dto';
@@ -99,10 +103,150 @@ class CallService {
       await callRepository.addParticipant(call.id, pid);
     }
 
-    const participants = await callRepository.getParticipants(call.id);
-    call.participants = participants;
-    logger.info({ callId: call.id, type: data.type }, 'Call initiated');
-    return toCallResponse(call);
+    // Grupales (más de dos personas) por el SFU si está configurado; 1:1 sigue P2P.
+    let created: CallRow = call;
+    if (invitees.length > 1 && sfuService.enabled) {
+      created = await callRepository.setSfuRoom(call.id, config.livekit.url, roomName(call.id));
+    }
+
+    created.participants = await callRepository.getParticipants(call.id);
+    logger.info({ callId: call.id, type: data.type, sfu: !!created.room_id }, 'Call initiated');
+    return toCallResponse(created);
+  }
+
+  /**
+   * Datos para entrar a la llamada: con SFU, la URL y un token de LiveKit; sin
+   * SFU, `mesh` (el cliente arma la malla P2P como siempre). Trae también si se
+   * está grabando, para mostrar el aviso a quien entra tarde.
+   */
+  async join(callId: string, user: Row<'users'>) {
+    const call = await this._findAsParticipant(callId, user.id);
+    if (TERMINAL_STATUSES.includes(call.status as string)) throw new BadRequestError('Call already ended');
+    const recording = call.room_id ? await callRepository.findActiveRecording(callId) : null;
+    // Entrar con la grabación en marcha, después de ver el aviso, cuenta como consentimiento.
+    if (recording) await callRepository.addConsent(recording.id, user.id);
+    const base = {
+      recording: recording ? await this._recordingState(recording) : null,
+      can_record: !!call.room_id && sfuService.recordingEnabled
+        && await userRepository.hasPermission(user.id, 'calls.record'),
+    };
+    if (!call.room_id || !sfuService.enabled) return { mode: 'mesh' as const, ...base };
+    const token = await sfuService.createToken(callId, { id: user.id, name: user.display_name || user.username });
+    return { mode: 'sfu' as const, url: config.livekit.url, token, ...base };
+  }
+
+  /**
+   * Arranca la grabación. Consentimiento por aviso: todos ven que se graba y el
+   * que no quiere, sale. Quedan en `consented_by` los que estaban dentro.
+   */
+  async startRecording(callId: string, user: Row<'users'>) {
+    const call = await this._findAsParticipant(callId, user.id);
+    if (!call.room_id || !sfuService.recordingEnabled) throw new BadRequestError('Recording is not available for this call');
+    if (call.status !== 'active') throw new BadRequestError('Call is not active');
+    if (!(await userRepository.hasPermission(user.id, 'calls.record'))) {
+      throw new ForbiddenError('Missing required permission: calls.record');
+    }
+    if (await callRepository.findActiveRecording(callId)) throw new BadRequestError('Already recording');
+
+    const objectKey = storageService.generateObjectKey('recording', `llamada-${callId}.mp4`);
+    const info = await sfuService.startRecording(callId, objectKey);
+    const joined = (await callRepository.getParticipants(callId))
+      .filter((p) => p.status === 'joined')
+      .map((p) => p.user_id);
+    const recording = await callRepository.createRecording({
+      call_id: callId,
+      started_by: user.id,
+      egress_id: info.egressId,
+      consented_by: [...new Set([user.id, ...joined])],
+    });
+    logger.info({ callId, egressId: info.egressId }, 'Call recording started');
+    const state = await this._recordingState(recording);
+    toCall(callId, 'call:recording', { callId, recording: state });
+    return state;
+  }
+
+  /** Para la grabación en curso. El archivo llega después, por el webhook de Egress. */
+  async stopRecording(callId: string, user: Row<'users'>) {
+    await this._findAsParticipant(callId, user.id);
+    const recording = await callRepository.findActiveRecording(callId);
+    if (!recording) throw new NotFoundError('Recording');
+    if (recording.started_by !== user.id && !(await userRepository.hasPermission(user.id, 'calls.record'))) {
+      throw new ForbiddenError('Only who started the recording can stop it');
+    }
+    await callRepository.updateRecording(recording.id, { status: 'processing', ended: true });
+    try {
+      if (recording.egress_id) await sfuService.stopRecording(recording.egress_id);
+    } catch (err) {
+      // Si Egress ya había terminado (la sala se vació), el webhook llega igual.
+      logger.warn({ err: (err as Error).message, callId }, 'Failed to stop egress');
+    }
+    toCall(callId, 'call:recording', { callId, recording: null });
+    return { stopped: true };
+  }
+
+  /**
+   * Webhook de LiveKit. Sólo interesa `egress_ended`: registra el MP4 como
+   * storage object y lo deja en el chat de la llamada como mensaje con adjunto.
+   */
+  async handleSfuWebhook(body: string, authHeader: string | undefined) {
+    const event = await sfuService.receiveWebhook(body, authHeader);
+    if (event.event !== 'egress_ended' || !event.egressInfo) return { handled: false };
+    const info = event.egressInfo;
+    const recording = await callRepository.findRecordingByEgress(info.egressId);
+    if (!recording) return { handled: false };
+    if (recording.status === 'ready' || recording.status === 'failed') return { handled: true };
+
+    const file = info.fileResults?.[0];
+    const callId = recording.call_id;
+    if (!file || !file.filename || info.error) {
+      await callRepository.updateRecording(recording.id, { status: 'failed', error: info.error || 'No file', ended: true });
+      // `failed`: que quien grababa se entere, si no el indicador sólo se apaga.
+      toCall(callId, 'call:recording', { callId, recording: null, failed: true });
+      logger.warn({ callId, egressId: info.egressId, error: info.error }, 'Call recording failed');
+      return { handled: true };
+    }
+
+    const durationMs = Math.round(Number(file.duration) / 1e6);
+    const object = await storageRepository.create({
+      uploader_id: recording.started_by,
+      bucket_name: RECORDINGS_BUCKET,
+      object_key: file.filename,
+      original_filename: `grabacion-${new Date().toISOString().slice(0, 10)}.mp4`,
+      mime_type: 'video/mp4',
+      file_size_bytes: Number(file.size),
+      object_type: 'recording',
+      duration_ms: durationMs || null,
+      // Lo genera el propio servidor desde la sala: no lo subió un usuario.
+      virus_scan_status: 'skipped',
+      processing_status: 'ready',
+    });
+    await callRepository.updateRecording(recording.id, { status: 'ready', object_id: object.id, ended: true });
+    toCall(callId, 'call:recording', { callId, recording: null });
+
+    const call = await callRepository.findById(callId);
+    if (call?.conversation_id && recording.started_by) {
+      try {
+        await messageService.send(recording.started_by, {
+          conversation_id: call.conversation_id,
+          type: 'media',
+          attachment_ids: [object.id],
+          metadata: { call_recording: { call_id: callId, recording_id: recording.id } },
+        });
+      } catch (err) {
+        logger.warn({ err: (err as Error).message, callId }, 'Failed to post call recording message');
+      }
+    }
+    logger.info({ callId, objectId: object.id, durationMs }, 'Call recording ready');
+    return { handled: true };
+  }
+
+  async _recordingState(recording: { id: string; started_by: string | null; started_at: unknown }) {
+    const starter = recording.started_by ? await userRepository.findById(recording.started_by) : null;
+    return {
+      id: recording.id,
+      started_at: recording.started_at,
+      started_by: starter ? { id: starter.id, display_name: starter.display_name || starter.username } : null,
+    };
   }
 
   async getById(callId: string, userId: string) {
