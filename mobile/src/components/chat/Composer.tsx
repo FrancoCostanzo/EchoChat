@@ -1,7 +1,22 @@
 import { Image } from "expo-image";
 import { Typography, useThemeColor } from "heroui-native";
-import { Camera, Check, FileText, Image as ImageIcon, Paperclip, Pencil, Reply, SendHorizontal, X } from "lucide-react-native";
-import { useEffect, useMemo, useRef, useState, type JSX } from "react";
+import {
+  BarChart3,
+  Camera,
+  Check,
+  Code2,
+  FileText,
+  Image as ImageIcon,
+  Keyboard as KeyboardIcon,
+  Paperclip,
+  Pencil,
+  Reply,
+  SendHorizontal,
+  Smile,
+  UserRound,
+  X,
+} from "lucide-react-native";
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, Pressable, ScrollView, TextInput, View, type TextInputInstance, type TextInputSelectionChangeEvent } from "react-native";
 import Animated, {
@@ -40,11 +55,17 @@ interface Props {
   members: MemberResponse[];
   currentUserId: string | null;
   bottomInset: number;
+  stickersOpen?: boolean;
   onCancelContext: () => void;
   onChangeText: (text: string) => void;
   onTyping: (typing: boolean) => void;
   /** Texto (puede ir vacío si hay adjuntos) y archivos elegidos. En edición, `files` va vacío. */
   onSubmit: (text: string, files: UploadFile[]) => void;
+  onInputFocus?: () => void;
+  onOpenPoll?: () => void;
+  onOpenCode?: () => void;
+  onOpenContact?: () => void;
+  onOpenStickers?: () => void;
 }
 
 /** "@ana" justo antes del cursor → "ana"; si no hay mención en curso, null. */
@@ -54,15 +75,21 @@ function mentionQuery(text: string, caret: number): string | null {
   return match ? match[1] : null;
 }
 
+export interface ComposerHandle {
+  insertEmoji: (emoji: string) => void;
+  focus: () => void;
+}
+
 /**
  * Composer flotante (SPATIAL_CANVAS.md: FloatingComposer): cápsula de vidrio
  * que sube de elevación con foco, sincronizada con el teclado nativo, con banda
  * de respuesta/edición arriba y autocompletado de @menciones.
  */
-export default function Composer({
-  draft, replyTo, editing, members, currentUserId, bottomInset,
-  onCancelContext, onChangeText, onTyping, onSubmit,
-}: Props): JSX.Element {
+const Composer = forwardRef<ComposerHandle, Props>(function Composer({
+  draft, replyTo, editing, members, currentUserId, bottomInset, stickersOpen = false,
+  onCancelContext, onChangeText, onTyping, onSubmit, onInputFocus,
+  onOpenPoll, onOpenCode, onOpenContact, onOpenStickers,
+}, ref): JSX.Element {
   const { t } = useTranslation();
   const reducedMotion = useReducedMotion();
   const keyboard = useAnimatedKeyboard();
@@ -137,6 +164,23 @@ export default function Composer({
       .slice(0, 5);
   }, [members, query, currentUserId]);
 
+  useImperativeHandle(
+    ref,
+    () => ({
+      insertEmoji: (emoji: string) => {
+        const pos = Math.max(0, Math.min(caret, text.length));
+        const next = text.slice(0, pos) + emoji + text.slice(pos);
+        setText(next);
+        setCaret(pos + emoji.length);
+        if (!editing) onChangeText(next);
+      },
+      focus: () => {
+        inputRef.current?.focus();
+      },
+    }),
+    [caret, text, editing, onChangeText],
+  );
+
   const pickMention = (member: MemberResponse) => {
     const label = member.display_name || member.username || "";
     const before = text.slice(0, caret).replace(/@[\p{L}\p{N}_.]*$/u, `@${label} `);
@@ -172,6 +216,15 @@ export default function Composer({
     },
     { key: "camera", label: t("attach.camera"), icon: <Camera size={20} color={foreground} />, onPress: () => void addFiles(takePhoto) },
     { key: "document", label: t("attach.document"), icon: <FileText size={20} color={foreground} />, onPress: () => void addFiles(pickDocuments) },
+    ...(onOpenPoll
+      ? [{ key: "poll", label: t("poll.createTitle"), icon: <BarChart3 size={20} color={foreground} />, onPress: onOpenPoll }]
+      : []),
+    ...(onOpenCode
+      ? [{ key: "code", label: t("code.createTitle"), icon: <Code2 size={20} color={foreground} />, onPress: onOpenCode }]
+      : []),
+    ...(onOpenContact
+      ? [{ key: "contact", label: t("contactShare.pickTitle"), icon: <UserRound size={20} color={foreground} />, onPress: onOpenContact }]
+      : []),
   ];
 
   const submit = () => {
@@ -190,9 +243,10 @@ export default function Composer({
     transform: [{ translateY: -focusProgress.get() * 2 }],
   }));
 
-  // Al abrirse el teclado colapsa el safe-area inferior para no dejar un hueco
-  // muerto de ~40px arriba del teclado en iPhones con Face ID o Android con gestos.
+  // Al abrirse el teclado o la bandeja de emojis/stickers colapsa el safe-area
+  // inferior para no dejar un hueco muerto de ~40px arriba del panel.
   const containerPadding = useAnimatedStyle(() => {
+    if (stickersOpen) return { paddingBottom: 6 };
     const kh = keyboard.height.get();
     const inset = Platform.OS === "ios"
       ? interpolate(kh, [0, 80], [bottomInset + 8, 8], "clamp")
@@ -200,7 +254,7 @@ export default function Composer({
         ? 8
         : bottomInset + 8;
     return { paddingBottom: inset };
-  }, [bottomInset]);
+  }, [bottomInset, stickersOpen]);
 
   const context = editing ?? replyTo;
   const canSend = !!text.trim() || (!editing && files.length > 0);
@@ -346,12 +400,30 @@ export default function Composer({
                 <Paperclip size={21} color={muted} />
               </AnimatedPressable>
             )}
+            {!editing && onOpenStickers && (
+              <AnimatedPressable
+                scaleTo={0.9}
+                haptic="tap"
+                onPress={onOpenStickers}
+                hitSlop={6}
+                className={`w-9 h-10 rounded-full items-center justify-center active:bg-surface-secondary ${
+                  stickersOpen ? "bg-accent-soft" : ""
+                }`}
+                accessibilityRole="button"
+                accessibilityLabel={t("stickers.title")}
+              >
+                {stickersOpen ? <KeyboardIcon size={20} color={accent} /> : <Smile size={21} color={muted} />}
+              </AnimatedPressable>
+            )}
             <TextInput
               ref={inputRef}
               value={text}
               onChangeText={change}
               onSelectionChange={(e: TextInputSelectionChangeEvent) => setCaret(e.nativeEvent.selection.end)}
-              onFocus={() => setFocused(true)}
+              onFocus={() => {
+                setFocused(true);
+                onInputFocus?.();
+              }}
               onBlur={() => setFocused(false)}
               placeholder={t("chat.placeholder")}
               placeholderTextColor={muted}
@@ -383,4 +455,6 @@ export default function Composer({
       <ActionSheet visible={sheetOpen} title={t("attach.title")} actions={attachActions} onClose={() => setSheetOpen(false)} />
     </Animated.View>
   );
-}
+});
+
+export default Composer;

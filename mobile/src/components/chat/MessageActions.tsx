@@ -1,10 +1,24 @@
 import * as Clipboard from "expo-clipboard";
 import { BlurView } from "expo-blur";
 import { Typography, useThemeColor } from "heroui-native";
-import { Copy, Pencil, Reply, Trash2, Forward } from "lucide-react-native";
+import {
+  Bookmark,
+  BookmarkCheck,
+  Copy,
+  Forward,
+  Info,
+  MessageSquare,
+  Pencil,
+  Pin,
+  PinOff,
+  Plus,
+  Reply,
+  SmilePlus,
+  Trash2,
+} from "lucide-react-native";
 import { useCallback, useEffect, type ComponentRef, type JSX, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, BackHandler, Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Alert, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, {
   Easing,
   interpolate,
@@ -17,6 +31,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useUniwind } from "uniwind";
 import AnimatedPressable from "@/components/AnimatedPressable";
+import { readSticker } from "@/components/chat/Attachments";
 import { BubbleSurface } from "@/components/chat/MessageBubble";
 import type { BubbleRect } from "@/components/chat/MessageBubble";
 import { haptics } from "@/lib/haptics";
@@ -34,22 +49,29 @@ interface Props {
   target: MessageActionsTarget | null;
   own: boolean;
   currentUserId: string | null;
+  isPinned?: boolean;
   /** Referencia al `BlurTargetView` del chat para blur real en Android 12+ (SDK 31+). */
   blurTarget: RefObject<ComponentRef<typeof View> | null>;
   onClose: () => void;
   onReply: (message: ChatMessage) => void;
+  onThread?: (message: ChatMessage) => void;
   onForward: (message: ChatMessage) => void;
+  onTogglePin?: (message: ChatMessage) => void;
+  onToggleSave?: (message: ChatMessage) => void;
+  onInfo?: (message: ChatMessage) => void;
+  onSaveSticker?: (objectId: string) => void;
   onEdit: (message: ChatMessage) => void;
   onDelete: (message: ChatMessage) => void;
   onReact: (message: ChatMessage, emoji: string) => void;
+  onMoreReactions?: (message: ChatMessage) => void;
 }
 
 const GAP = 10;
 const EDGE = 12;
 const BAR_HEIGHT = 54;
-const BAR_WIDTH = QUICK_REACTIONS.length * 44 + 16;
-const MENU_WIDTH = 224;
-const ACTION_HEIGHT = 48;
+const BAR_WIDTH = (QUICK_REACTIONS.length + 1) * 42 + 16;
+const MENU_WIDTH = 236;
+const ACTION_HEIGHT = 44;
 const CLOSE_MS = 150;
 const OPEN_SPRING = { damping: 22, stiffness: 300, mass: 0.75 };
 
@@ -93,20 +115,27 @@ export default function MessageActions({
   target,
   own,
   currentUserId,
+  isPinned = false,
   blurTarget,
   onClose,
   onReply,
+  onThread,
   onForward,
+  onTogglePin,
+  onToggleSave,
+  onInfo,
+  onSaveSticker,
   onEdit,
   onDelete,
   onReact,
+  onMoreReactions,
 }: Props): JSX.Element | null {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const { width: screenW, height: screenH } = useWindowDimensions();
   const { theme } = useUniwind();
-  const [foreground, danger] = useThemeColor(["foreground", "danger"]);
+  const [foreground, accent, danger] = useThemeColor(["foreground", "accent", "danger"]);
   const progress = useSharedValue(0);
   const closing = useSharedValue(false);
 
@@ -149,9 +178,12 @@ export default function MessageActions({
   }, [target, close]);
 
   const message = target?.message ?? null;
-  const editable = !!message && own && message.type === "text" && !message.is_deleted;
-  const canCopy = !!message?.body && !message.is_deleted;
-  const canDelete = !!message && own && !message.is_deleted;
+  const deleted = !!message && (message.is_deleted || message.type === "deleted_placeholder");
+  const editable = !!message && own && message.type === "text" && !deleted;
+  const canCopy = !!message?.body && !deleted;
+  const canDelete = !!message && own && !deleted;
+  const customSticker = !deleted && message?.type === "sticker" ? readSticker(message.metadata) : null;
+  const customStickerObjId = customSticker?.source === "custom" ? customSticker.object_id : null;
 
   const actions: { key: string; icon: ReactNode; label: string; danger?: boolean; onPress: () => void }[] = [];
   if (message) {
@@ -159,10 +191,46 @@ export default function MessageActions({
       const m = message;
       close(() => fn(m));
     };
-    actions.push({ key: "reply", icon: <Reply size={18} color={foreground} />, label: t("chat.reply"), onPress: run(onReply) });
-    // Un mensaje con algo que reenviar (los borrados y los de sistema no).
-    if (!message.is_deleted && message.type !== "system") {
+    if (!deleted) {
+      actions.push({ key: "reply", icon: <Reply size={18} color={foreground} />, label: t("chat.reply"), onPress: run(onReply) });
+    }
+    if (!deleted && onThread && !message.thread_id && message.type !== "system") {
+      actions.push({
+        key: "thread",
+        icon: <MessageSquare size={18} color={foreground} />,
+        label: t("chat.replyInThread"),
+        onPress: run(onThread),
+      });
+    }
+    if (!deleted && message.type !== "system") {
       actions.push({ key: "forward", icon: <Forward size={18} color={foreground} />, label: t("chat.forward"), onPress: run(onForward) });
+    }
+    if (!deleted && onTogglePin && message.type !== "system") {
+      actions.push({
+        key: "pin",
+        icon: isPinned ? <PinOff size={18} color={accent} /> : <Pin size={18} color={foreground} />,
+        label: isPinned ? t("chat.unpin") : t("chat.pin"),
+        onPress: run(onTogglePin),
+      });
+    }
+    if (!deleted && onToggleSave && message.type !== "system") {
+      actions.push({
+        key: "save",
+        icon: message.is_saved ? <BookmarkCheck size={18} color={accent} /> : <Bookmark size={18} color={foreground} />,
+        label: message.is_saved ? t("chat.unsave") : t("chat.save"),
+        onPress: run(onToggleSave),
+      });
+    }
+    if (customStickerObjId && onSaveSticker) {
+      actions.push({
+        key: "save-sticker",
+        icon: <SmilePlus size={18} color={foreground} />,
+        label: t("stickers.saveToCollection"),
+        onPress: () => {
+          const objId = customStickerObjId;
+          close(() => onSaveSticker(objId));
+        },
+      });
     }
     if (canCopy) {
       actions.push({
@@ -173,6 +241,14 @@ export default function MessageActions({
           void Clipboard.setStringAsync(m.body ?? "");
           haptics.success();
         }),
+      });
+    }
+    if (!deleted && own && onInfo) {
+      actions.push({
+        key: "info",
+        icon: <Info size={18} color={foreground} />,
+        label: t("chat.messageInfo"),
+        onPress: run(onInfo),
       });
     }
     if (editable) {
@@ -196,9 +272,10 @@ export default function MessageActions({
 
   // ── Posicionamiento fijo: la burbuja NO se mueve ─────────────────────────
   const rect = target?.rect ?? { x: 0, y: 0, width: 0, height: 0 };
-  const menuHeight = actions.length * ACTION_HEIGHT + 8;
   const topLimit = insets.top + EDGE;
   const bottomLimit = screenH - insets.bottom - EDGE;
+  const maxMenuHeight = Math.max(ACTION_HEIGHT * 4 + 8, Math.floor((bottomLimit - topLimit) * 0.56));
+  const menuHeight = Math.min(actions.length * ACTION_HEIGHT + 8, maxMenuHeight);
   const bubbleBottom = rect.y + rect.height;
 
   const fitsBarAbove = rect.y - GAP - BAR_HEIGHT >= topLimit;
@@ -307,14 +384,34 @@ export default function MessageActions({
                 </AnimatedPressable>
               );
             })}
+            {onMoreReactions && (
+              <AnimatedPressable
+                scaleTo={1.15}
+                haptic="tap"
+                onPress={() => {
+                  const m = message;
+                  close(() => onMoreReactions(m));
+                }}
+                className="w-9 h-9 rounded-full items-center justify-center bg-surface-secondary"
+                accessibilityLabel={t("chat.react")}
+              >
+                <Plus size={18} color={foreground} />
+              </AnimatedPressable>
+            )}
           </View>
         </View>
       </Animated.View>
 
       {/* Menú de acciones */}
-      <Animated.View style={[{ position: "absolute", top: menuTop }, sideStyle(MENU_WIDTH), menuStyle]}>
+      <Animated.View style={[{ position: "absolute", top: menuTop, maxHeight: maxMenuHeight }, sideStyle(MENU_WIDTH), menuStyle]}>
         <View className="rounded-3xl shadow-overlay">
-          <View className="overflow-hidden rounded-3xl bg-overlay border border-border py-1">
+          <ScrollView
+            bounces={false}
+            showsVerticalScrollIndicator={false}
+            style={{ maxHeight: maxMenuHeight }}
+            className="overflow-hidden rounded-3xl bg-overlay border border-border"
+            contentContainerStyle={{ paddingVertical: 4 }}
+          >
             {actions.map((a, idx) => (
               <ActionRow
                 key={a.key}
@@ -325,7 +422,7 @@ export default function MessageActions({
                 onPress={a.onPress}
               />
             ))}
-          </View>
+          </ScrollView>
         </View>
       </Animated.View>
     </View>

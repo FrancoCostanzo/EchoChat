@@ -6,14 +6,43 @@ import type {
   ConversationResponse, CreateConversationRequest, MemberResponse, UpdateMemberRequest,
 } from "@shared/types/conversation";
 import type { ChannelResponse } from "@shared/types/channel";
-import type { PollResponse } from "@shared/types/poll";
+import type { CreatePollRequest, PollResponse } from "@shared/types/poll";
 import type { RelationshipEntry } from "@shared/types/relationship";
 import type {
-  MessageResponse, MessageReaction, SendMessageRequest, UpdateMessageRequest, PaginationRequest,
+  StickerCollection,
+  UpdateStickerRequest,
+  UserStickerResponse,
+} from "@shared/types/sticker";
+import type {
+  MessageResponse,
+  MessageReaction,
+  MessageThread,
+  SavedMessageResponse,
+  SendMessageRequest,
+  UpdateMessageRequest,
+  PaginationRequest,
 } from "@shared/types/message";
 
+export interface MessageInfoReceipt {
+  user_id: string;
+  display_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  delivered_at: string | null;
+  read_at: string | null;
+}
+
+export interface MessageInfoResponse {
+  id: string;
+  sender_id: string | null;
+  sent_at: string | null;
+  is_edited: boolean;
+  edited_at: string | null;
+  receipts: MessageInfoReceipt[];
+}
+
 /**
- * Subconjunto de frontend/src/lib/endpoints.ts que usa la app por ahora. Los
+ * Subconjunto de frontend/src/lib/endpoints.ts que usa la app móvil. Los
  * tipos son los mismos del frontend (import type: no viaja código).
  */
 export const authApi = {
@@ -75,14 +104,46 @@ export const messagesApi = {
   getByConversation: (convId: string, params?: PaginationRequest) =>
     api.get<ApiEnvelope<MessageResponse[]>>(`/messages/conversation/${convId}`, { ...params }),
   getPinned: (convId: string) => api.get<ApiEnvelope<MessageResponse | null>>(`/messages/conversation/${convId}/pinned`),
+  pin: (convId: string, messageId: string) =>
+    api.post<ApiMessageEnvelope>(`/messages/conversation/${convId}/pin/${messageId}`),
+  unpin: (convId: string, messageId: string) =>
+    api.delete<ApiMessageEnvelope>(`/messages/conversation/${convId}/pin/${messageId}`),
+  getThread: (messageId: string) => api.get<ApiEnvelope<MessageThread>>(`/messages/${messageId}/thread`),
+  search: (convId: string, q: string, limit = 30) =>
+    api.get<ApiEnvelope<MessageResponse[]>>(`/messages/conversation/${convId}/search`, { q, limit }),
+  getInfo: (messageId: string) => api.get<ApiEnvelope<MessageInfoResponse>>(`/messages/${messageId}/info`),
+  listSaved: (limit = 50, offset = 0) =>
+    api.get<ApiEnvelope<SavedMessageResponse[]>>("/messages/saved", { limit, offset }),
+  save: (messageId: string, note?: string | null) =>
+    api.post<ApiEnvelope<{ message_id: string; note: string | null; saved_at: string }>>(
+      `/messages/${messageId}/save`,
+      note ? { note } : {},
+    ),
+  unsave: (messageId: string) => api.delete<ApiMessageEnvelope>(`/messages/${messageId}/save`),
   forward: (id: string, conversationIds: string[]) =>
     api.post<ApiEnvelope<MessageResponse[]>>(`/messages/${id}/forward`, { conversation_ids: conversationIds }),
 };
 
 export const pollsApi = {
+  create: (data: CreatePollRequest) => api.post<ApiEnvelope<MessageResponse>>("/polls", data),
   vote: (pollId: string, optionIds: string[]) =>
     api.post<ApiEnvelope<PollResponse>>(`/polls/${pollId}/vote`, { option_ids: optionIds }),
   retract: (pollId: string) => api.delete<ApiEnvelope<PollResponse>>(`/polls/${pollId}/vote`),
+  close: (pollId: string) => api.post<ApiEnvelope<PollResponse>>(`/polls/${pollId}/close`, {}),
+};
+
+export const stickersApi = {
+  list: (search?: string) => api.get<ApiEnvelope<StickerCollection>>("/stickers", search ? { search } : undefined),
+  upload: (file: UploadFile, onProgress?: (ratio: number) => void) => {
+    const fields: Record<string, string> = {};
+    if (file.width) fields.image_width = String(file.width);
+    if (file.height) fields.image_height = String(file.height);
+    return api.upload<ApiEnvelope<UserStickerResponse>>("/stickers/upload", file, fields, onProgress);
+  },
+  save: (objectId: string) => api.post<ApiEnvelope<UserStickerResponse>>("/stickers/save", { object_id: objectId }),
+  markUsed: (id: string) => api.post<ApiMessageEnvelope>(`/stickers/${id}/use`, {}),
+  update: (id: string, data: UpdateStickerRequest) => api.patch<ApiEnvelope<UserStickerResponse>>(`/stickers/${id}`, data),
+  remove: (id: string) => api.delete<ApiMessageEnvelope>(`/stickers/${id}`),
 };
 
 /** Comprueba que la URL sea un servidor EchoChat sin necesitar sesión. */

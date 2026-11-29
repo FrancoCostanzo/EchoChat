@@ -75,7 +75,35 @@
     "forward": "Forward",
     "forwarded": "Forwarded",
     "imageUnavailable": "Image unavailable",
-    "react": "React"
+    "react": "React",
+    "replyInThread": "Reply in thread",
+    "threadTitle": "Thread",
+    "threadReplies_one": "{{count}} reply",
+    "threadReplies_other": "{{count}} replies",
+    "threadEmpty": "No replies in this thread yet.",
+    "pin": "Pin message",
+    "unpin": "Unpin message",
+    "pinnedDone": "Message pinned",
+    "unpinned": "Message unpinned",
+    "unpinConfirmTitle": "Unpin message?",
+    "unpinConfirmBody": "It will no longer stay pinned at the top of the chat.",
+    "save": "Save message",
+    "unsave": "Remove from saved",
+    "savedDone": "Saved to your bookmarks",
+    "unsavedDone": "Removed from saved",
+    "messageInfo": "Message info",
+    "messageInfoTitle": "Message info",
+    "infoSentAt": "Sent",
+    "infoEditedAt": "Edited",
+    "infoReadBy": "Read by",
+    "infoDeliveredTo": "Delivered to",
+    "infoPending": "Pending",
+    "infoNobodyYet": "Nobody yet",
+    "searchInChat": "Search in chat",
+    "searchPlaceholder": "Search words in this conversation",
+    "searchMinHint": "Type at least 2 characters to search.",
+    "searchNoResults": "No messages matched your search.",
+    "jumpNotLoaded": "That message is older and not loaded in the current timeline yet."
   },
   "messageTypes": {
     "media": "📎 Attachment",
@@ -93,7 +121,8 @@
     "retry": "Retry",
     "cancel": "Cancel",
     "close": "Close",
-    "download": "Download"
+    "download": "Download",
+    "sending": "Sending…"
   },
   "tabs": {
     "chats": "Chats",
@@ -230,17 +259,42 @@
     "anonymous": "Anonymous",
     "closed": "Closed",
     "votes_one": "{{count}} vote",
-    "votes_other": "{{count}} votes"
+    "votes_other": "{{count}} votes",
+    "createTitle": "Create poll",
+    "questionLabel": "Question",
+    "questionPlaceholder": "What would you like to ask?",
+    "optionsLabel": "Options",
+    "optionPlaceholder": "Option {{index}}",
+    "addOption": "Add option",
+    "removeOption": "Remove option",
+    "allowMultiple": "Allow multiple answers",
+    "allowMultipleHint": "Participants can choose more than one option.",
+    "anonymousVotes": "Anonymous voting",
+    "anonymousVotesHint": "Voter identities are hidden.",
+    "createSubmit": "Post poll",
+    "closeAction": "Close poll",
+    "closeConfirmTitle": "Close poll?",
+    "closeConfirmBody": "Nobody will be able to vote or change their vote after closing."
   },
   "location": {
     "open": "Open in map"
   },
   "contactShare": {
     "unknown": "Contact",
-    "message": "Send message"
+    "message": "Send message",
+    "pickTitle": "Share contact",
+    "searchPlaceholder": "Search by name or username",
+    "emptyHint": "Type at least 2 characters to search people in your organization."
   },
   "code": {
-    "copied": "Copied"
+    "copied": "Copied",
+    "createTitle": "Code snippet",
+    "languageLabel": "Language",
+    "placeholder": "Paste or type your code here…",
+    "sendSubmit": "Send code",
+    "lang": {
+      "plaintext": "Plain text"
+    }
   },
   "profile": {
     "title": "My profile",
@@ -257,5 +311,48 @@
     "saveError": "Couldn't save your changes.",
     "photoError": "Couldn't change the photo.",
     "photoOnlyImages": "Pick an image, not a video."
+  },
+  "saved": {
+    "title": "Saved messages",
+    "loadError": "Could not load saved messages.",
+    "emptyTitle": "No saved messages",
+    "emptyHint": "Long-press any message and tap \"Save message\" to bookmark it here."
+  },
+  "stickers": {
+    "title": "Emojis & Stickers",
+    "tabEmojis": "Emojis",
+    "tabStickers": "Stickers",
+    "tabGifs": "GIFs",
+    "searchEmojis": "Search emojis",
+    "searchStickers": "Search your stickers",
+    "searchGifs": "Search Giphy GIFs",
+    "noEmojis": "No emojis matched your search.",
+    "emojiCategories": {
+      "smileys": "Smileys",
+      "gestures": "Gestures",
+      "hearts": "Hearts & Glow",
+      "work": "Work & Tech",
+      "celebration": "Celebration",
+      "food": "Food & Drink",
+      "symbols": "Symbols"
+    },
+    "upload": "Upload",
+    "recents": "Recents",
+    "collection": "My stickers",
+    "emptyTitle": "No stickers yet",
+    "emptyHint": "Upload images or save stickers received in chats.",
+    "stickerLabel": "Sticker",
+    "favorite": "Add to favorites",
+    "unfavorite": "Remove from favorites",
+    "onlyImages": "Choose an image (PNG, WebP, GIF, or JPG).",
+    "uploadError": "Could not upload sticker.",
+    "saveToCollection": "Save to my stickers",
+    "savedToCollection": "Saved to your stickers",
+    "giphyNotConfiguredTitle": "GIFs not configured",
+    "giphyNotConfiguredHint": "Set EXPO_PUBLIC_GIPHY_API_KEY in mobile/.env to search and send Giphy GIFs.",
+    "giphyError": "Could not load GIFs.",
+    "noGifs": "No GIFs found for that search.",
+    "expand": "Expand",
+    "collapse": "Collapse"
   }
 }

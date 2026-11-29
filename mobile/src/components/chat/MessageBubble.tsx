@@ -1,7 +1,20 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Typography, useThemeColor } from "heroui-native";
-import { AlertCircle, Check, CheckCheck, Clock, Forward, Paperclip, Reply, Smile, Trash2 } from "lucide-react-native";
+import {
+  AlertCircle,
+  Bookmark,
+  Check,
+  CheckCheck,
+  ChevronRight,
+  Clock,
+  Forward,
+  MessageSquare,
+  Paperclip,
+  Reply,
+  Smile,
+  Trash2,
+} from "lucide-react-native";
 import { memo, useRef, type ComponentRef, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
@@ -38,9 +51,11 @@ interface Props {
   first: boolean;
   last: boolean;
   showSender: boolean;
+  highlighted?: boolean;
   /** Recibe dónde está la burbuja en pantalla, para abrir el menú anclado a ella. */
   onLongPress: (message: ChatMessage, rect: BubbleRect) => void;
   onReply: (message: ChatMessage) => void;
+  onOpenThread?: (message: ChatMessage) => void;
   onToggleReaction: (message: ChatMessage, emoji: string) => void;
   onRetry: (message: ChatMessage) => void;
 }
@@ -230,6 +245,9 @@ export function BubbleSurface({
       )}
 
       <View className={`flex-row items-center justify-end gap-1 mt-0.5 ${mediaOnly ? "px-1 pb-0.5" : ""}`}>
+        {message.is_saved && !deleted && (
+          <Bookmark size={11} color={own && !sticker ? "rgba(255,255,255,0.8)" : muted} />
+        )}
         {message.is_edited && !deleted && (
           <Typography className={`text-[10px] ${metaColor}`}>
             {t("chat.edited")}
@@ -252,8 +270,10 @@ function MessageBubble({
   first,
   last,
   showSender,
+  highlighted = false,
   onLongPress,
   onReply,
+  onOpenThread,
   onToggleReaction,
   onRetry,
 }: Props): JSX.Element {
@@ -357,7 +377,7 @@ function MessageBubble({
               .withInitialValues({ opacity: 0, transform: [{ translateY: 10 }] })
           : undefined
       }
-      className={`px-3 ${last ? "mb-3" : "mb-0.5"}`}
+      className={`px-3 ${last ? "mb-3" : "mb-0.5"} ${highlighted ? "bg-accent-soft py-1.5 rounded-2xl mx-1" : ""}`}
     >
       <View className="flex-row items-end gap-2">
       {showAvatar && (
@@ -396,6 +416,21 @@ function MessageBubble({
         <Typography className="text-[11px] text-danger mt-0.5">
           {t("chat.failedTapRetry")}
         </Typography>
+      )}
+
+      {(message.thread_count ?? 0) > 0 && !deleted && onOpenThread && (
+        <AnimatedPressable
+          scaleTo={0.95}
+          haptic="tap"
+          onPress={() => onOpenThread(message)}
+          className="mt-1 flex-row items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-1 border border-accent/25"
+        >
+          <MessageSquare size={12} color={accent} />
+          <Typography className="text-[11px] font-semibold text-accent">
+            {t("chat.threadReplies", { count: message.thread_count })}
+          </Typography>
+          <ChevronRight size={12} color={accent} />
+        </AnimatedPressable>
       )}
 
       {message.reactions.length > 0 && !deleted && (

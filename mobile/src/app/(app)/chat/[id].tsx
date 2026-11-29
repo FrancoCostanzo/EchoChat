@@ -2,10 +2,10 @@ import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { BlurTargetView } from "expo-blur";
 import { router, useLocalSearchParams } from "expo-router";
 import { Spinner, Typography, useThemeColor } from "heroui-native";
-import { ChevronDown, ChevronLeft, Pin } from "lucide-react-native";
+import { ChevronDown, ChevronLeft, Pin, Search, X } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, View } from "react-native";
+import { Alert, Keyboard, Pressable, View } from "react-native";
 import Animated, {
   FadeInDown,
   FadeOutDown,
@@ -19,11 +19,17 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { MemberResponse } from "@shared/types/conversation";
 import AnimatedPressable from "@/components/AnimatedPressable";
 import CanvasBackground from "@/components/CanvasBackground";
-import Composer from "@/components/chat/Composer";
+import Composer, { type ComposerHandle } from "@/components/chat/Composer";
+import CreateCodeModal from "@/components/chat/CreateCodeModal";
+import CreatePollModal from "@/components/chat/CreatePollModal";
 import DaySeparator from "@/components/chat/DaySeparator";
 import ForwardSheet from "@/components/chat/ForwardSheet";
 import MessageActions, { type MessageActionsTarget } from "@/components/chat/MessageActions";
 import MessageBubble, { type BubbleRect } from "@/components/chat/MessageBubble";
+import MessageInfoModal from "@/components/chat/MessageInfoModal";
+import MessageSearchModal from "@/components/chat/MessageSearchModal";
+import ShareContactModal from "@/components/chat/ShareContactModal";
+import StickerGifModal from "@/components/chat/StickerGifModal";
 import TypingIndicator from "@/components/chat/TypingIndicator";
 import ConversationAvatar from "@/components/ConversationAvatar";
 import GlassView from "@/components/GlassView";
@@ -31,6 +37,7 @@ import Shimmer from "@/components/Shimmer";
 import type { UploadFile } from "@/lib/api";
 import { conversationAvatarUrl, conversationName, messageSummary } from "@/lib/conversationDisplay";
 import { dayKey, formatDaySeparator } from "@/lib/dates";
+import { stickersApi } from "@/lib/endpoints";
 import { haptics } from "@/lib/haptics";
 import { useAuthStore } from "@/stores/authStore";
 import { useChatStore, type ChatMessage } from "@/stores/chatStore";
@@ -66,9 +73,10 @@ export default function ChatScreen(): JSX.Element {
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const keyboard = useAnimatedKeyboard();
-  const [foreground, accent] = useThemeColor(["foreground", "accent"]);
+  const [foreground, accent, muted] = useThemeColor(["foreground", "accent", "muted"]);
   const listRef = useRef<FlashListRef<Row>>(null);
   const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
+  const composerRef = useRef<ComposerHandle>(null);
 
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const conversation = useChatStore((s) => s.conversations.find((c) => c.id === id));
@@ -81,18 +89,41 @@ export default function ChatScreen(): JSX.Element {
   const draft = useChatStore((s) => s.drafts[id] ?? "");
   const {
     openConversation, closeConversation, loadOlder, loadMembers, sendMessage, retrySend, editMessage,
-    deleteMessage, toggleReaction, emitTyping, setDraft,
+    deleteMessage, toggleReaction, emitTyping, setDraft, pinMessage, unpinMessage, toggleSaveMessage,
+    createPoll, sendCode, sendContact, sendSticker, sendGif,
   } = useChatStore.getState();
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [actionError, setActionError] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [selected, setSelected] = useState<MessageActionsTarget | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [forwarding, setForwarding] = useState<ChatMessage | null>(null);
+  const [infoMessage, setInfoMessage] = useState<ChatMessage | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [pollOpen, setPollOpen] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
+  const [stickersOpen, setStickersOpen] = useState(false);
+  const [reactingMessage, setReactingMessage] = useState<ChatMessage | null>(null);
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [showJump, setShowJump] = useState(false);
   const scrollOffsetRef = useRef(0);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showNotice = useCallback((msg: string) => {
+    setNotice(msg);
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => setNotice(null), 2400);
+  }, []);
+
+  useEffect(() => () => {
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+  }, []);
 
   const isDirect = conversation?.type === "direct";
 
@@ -192,6 +223,64 @@ export default function ChatScreen(): JSX.Element {
     if (m._localId) void retrySend(m.conversation_id, m._localId);
   }, [retrySend]);
 
+  const handleOpenThread = useCallback((m: ChatMessage) => {
+    router.push({ pathname: "/thread/[id]", params: { id: m.id } });
+  }, []);
+
+  const jumpToMessage = useCallback(
+    (messageId: string) => {
+      const idx = rows.findIndex((r) => r.kind === "message" && r.message.id === messageId);
+      if (idx === -1) {
+        showNotice(t("chat.jumpNotLoaded"));
+        return;
+      }
+      listRef.current?.scrollToIndex({ index: idx, animated: true, viewPosition: 0.5 });
+      setHighlightedId(messageId);
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = setTimeout(() => setHighlightedId(null), 2200);
+    },
+    [rows, showNotice, t],
+  );
+
+  const handleTogglePin = useCallback(
+    (m: ChatMessage) => {
+      if (pinned?.id === m.id) {
+        void run(() => unpinMessage(id, m.id)).then(() => {
+          haptics.success();
+          showNotice(t("chat.unpinned"));
+        });
+      } else {
+        void run(() => pinMessage(id, m)).then(() => {
+          haptics.success();
+          showNotice(t("chat.pinnedDone"));
+        });
+      }
+    },
+    [id, pinned?.id, pinMessage, unpinMessage, run, showNotice, t],
+  );
+
+  const handleToggleSave = useCallback(
+    (m: ChatMessage) => {
+      void run(async () => {
+        const saved = await toggleSaveMessage(m);
+        haptics.success();
+        showNotice(saved ? t("chat.savedDone") : t("chat.unsavedDone"));
+      });
+    },
+    [run, toggleSaveMessage, showNotice, t],
+  );
+
+  const handleSaveSticker = useCallback(
+    (objectId: string) => {
+      void run(async () => {
+        await stickersApi.save(objectId);
+        haptics.success();
+        showNotice(t("stickers.savedToCollection"));
+      });
+    },
+    [run, showNotice, t],
+  );
+
   const submit = (text: string, files: UploadFile[]) => {
     if (editing) {
       const target = editing;
@@ -228,14 +317,16 @@ export default function ChatScreen(): JSX.Element {
           first={item.first}
           last={item.last}
           showSender={!isDirect}
+          highlighted={m.id === highlightedId}
           onLongPress={handleLongPress}
           onReply={handleReply}
+          onOpenThread={handleOpenThread}
           onToggleReaction={handleReaction}
           onRetry={handleRetry}
         />
       );
     },
-    [userId, isDirect, handleLongPress, handleReply, handleReaction, handleRetry, t],
+    [userId, isDirect, highlightedId, handleLongPress, handleReply, handleOpenThread, handleReaction, handleRetry, t],
   );
 
   return (
@@ -282,6 +373,16 @@ export default function ChatScreen(): JSX.Element {
                 ) : null}
               </View>
             </AnimatedPressable>
+            <AnimatedPressable
+              scaleTo={0.9}
+              haptic="tap"
+              onPress={() => setSearchOpen(true)}
+              hitSlop={8}
+              className="w-10 h-10 items-center justify-center rounded-full active:bg-surface-secondary"
+              accessibilityLabel={t("chat.searchInChat")}
+            >
+              <Search size={20} color={foreground} />
+            </AnimatedPressable>
           </View>
 
           {pinned && (
@@ -290,15 +391,40 @@ export default function ChatScreen(): JSX.Element {
               exiting={reducedMotion ? undefined : FadeOutDown.duration(120)}
               className="flex-row items-center gap-2 mx-3 mb-2 rounded-2xl bg-surface-secondary px-3 py-2"
             >
-              <Pin size={14} color={accent} />
-              <View className="flex-1">
-                <Typography type="body-xs" weight="bold" className="text-accent">
-                  {t("chat.pinned")}
-                </Typography>
-                <Typography type="body-sm" color="muted" truncate>
-                  {messageSummary(pinned.type, pinned.body, t)}
-                </Typography>
-              </View>
+              <Pressable
+                onPress={() => jumpToMessage(pinned.id)}
+                className="flex-1 flex-row items-center gap-2"
+              >
+                <Pin size={14} color={accent} />
+                <View className="flex-1">
+                  <Typography type="body-xs" weight="bold" className="text-accent">
+                    {t("chat.pinned")}
+                  </Typography>
+                  <Typography type="body-sm" color="muted" truncate>
+                    {messageSummary(pinned.type, pinned.body, t)}
+                  </Typography>
+                </View>
+              </Pressable>
+              <AnimatedPressable
+                scaleTo={0.88}
+                haptic="tap"
+                hitSlop={8}
+                accessibilityLabel={t("chat.unpin")}
+                onPress={() => {
+                  const targetPin = pinned;
+                  Alert.alert(t("chat.unpinConfirmTitle"), t("chat.unpinConfirmBody"), [
+                    { text: t("common.cancel"), style: "cancel" },
+                    {
+                      text: t("chat.unpin"),
+                      style: "destructive",
+                      onPress: () => void run(() => unpinMessage(id, targetPin.id)),
+                    },
+                  ]);
+                }}
+                className="w-7 h-7 rounded-full items-center justify-center active:bg-surface"
+              >
+                <X size={15} color={muted} />
+              </AnimatedPressable>
             </Animated.View>
           )}
         </GlassView>
@@ -365,6 +491,16 @@ export default function ChatScreen(): JSX.Element {
           </View>
         )}
 
+        {notice && (
+          <Animated.View entering={reducedMotion ? undefined : FadeInDown.duration(150)} exiting={reducedMotion ? undefined : FadeOutDown.duration(120)}>
+            <Pressable onPress={() => setNotice(null)} className="mx-4 mb-1 rounded-xl bg-accent-soft px-3 py-2">
+              <Typography type="body-sm" className="text-accent">
+                {notice}
+              </Typography>
+            </Pressable>
+          </Animated.View>
+        )}
+
         {actionError && (
           <Animated.View entering={reducedMotion ? undefined : FadeInDown.duration(150)} exiting={reducedMotion ? undefined : FadeOutDown.duration(120)}>
             <Pressable onPress={() => setActionError(false)} className="mx-4 mb-1 rounded-xl bg-danger-soft px-3 py-2">
@@ -376,12 +512,14 @@ export default function ChatScreen(): JSX.Element {
         )}
 
         <Composer
+          ref={composerRef}
           draft={draft}
           replyTo={replyTo}
           editing={editing}
           members={members}
           currentUserId={userId}
           bottomInset={insets.bottom}
+          stickersOpen={stickersOpen}
           onCancelContext={() => {
             setReplyTo(null);
             setEditing(null);
@@ -389,6 +527,35 @@ export default function ChatScreen(): JSX.Element {
           onChangeText={handleDraft}
           onTyping={handleTyping}
           onSubmit={submit}
+          onInputFocus={() => setStickersOpen(false)}
+          onOpenPoll={() => setPollOpen(true)}
+          onOpenCode={() => setCodeOpen(true)}
+          onOpenContact={() => setContactOpen(true)}
+          onOpenStickers={() => {
+            if (stickersOpen) {
+              setStickersOpen(false);
+              composerRef.current?.focus();
+            } else {
+              Keyboard.dismiss();
+              setStickersOpen(true);
+            }
+          }}
+        />
+        <StickerGifModal
+          mode="docked"
+          visible={stickersOpen}
+          onClose={() => setStickersOpen(false)}
+          onSelectEmoji={(emoji) => composerRef.current?.insertEmoji(emoji)}
+          onSelectSticker={async (sticker) => {
+            const reply = replyTo;
+            setReplyTo(null);
+            await sendSticker(id, sticker, reply);
+          }}
+          onSelectGif={async (gif) => {
+            const reply = replyTo;
+            setReplyTo(null);
+            await sendGif(id, gif, reply);
+          }}
         />
         </Animated.View>
       </BlurTargetView>
@@ -397,18 +564,68 @@ export default function ChatScreen(): JSX.Element {
         target={selected}
         own={!!selected && selected.message.sender_id === userId}
         currentUserId={userId}
+        isPinned={!!selected && pinned?.id === selected.message.id}
         blurTarget={blurTargetRef}
         onClose={() => setSelected(null)}
         onReply={handleReply}
+        onThread={handleOpenThread}
         onForward={setForwarding}
+        onTogglePin={handleTogglePin}
+        onToggleSave={handleToggleSave}
+        onInfo={setInfoMessage}
+        onSaveSticker={handleSaveSticker}
         onEdit={(m) => {
           setReplyTo(null);
           setEditing(m);
         }}
         onDelete={(m) => void run(() => deleteMessage(m))}
         onReact={handleReaction}
+        onMoreReactions={setReactingMessage}
       />
       <ForwardSheet message={forwarding} onClose={() => setForwarding(null)} />
+      <MessageInfoModal message={infoMessage} onClose={() => setInfoMessage(null)} />
+      <MessageSearchModal
+        visible={searchOpen}
+        conversationId={id}
+        onClose={() => setSearchOpen(false)}
+        onSelectMessage={(m) => jumpToMessage(m.id)}
+      />
+      <CreatePollModal
+        visible={pollOpen}
+        conversationId={id}
+        onClose={() => setPollOpen(false)}
+        onSubmit={async (data) => {
+          await createPoll(data);
+        }}
+      />
+      <CreateCodeModal
+        visible={codeOpen}
+        onClose={() => setCodeOpen(false)}
+        onSubmit={async (code, language) => {
+          const reply = replyTo;
+          setReplyTo(null);
+          await sendCode(id, code, language, reply);
+        }}
+      />
+      <ShareContactModal
+        visible={contactOpen}
+        currentUserId={userId}
+        onClose={() => setContactOpen(false)}
+        onSelect={async (user) => {
+          const reply = replyTo;
+          setReplyTo(null);
+          await sendContact(id, user, reply);
+        }}
+      />
+      <StickerGifModal
+        mode="modal"
+        visible={!!reactingMessage}
+        emojiOnly
+        onClose={() => setReactingMessage(null)}
+        onSelectEmoji={(emoji) => {
+          if (reactingMessage) handleReaction(reactingMessage, emoji);
+        }}
+      />
     </CanvasBackground>
   );
 }

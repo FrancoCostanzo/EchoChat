@@ -75,7 +75,35 @@
     "forward": "Reenviar",
     "forwarded": "Reenviado",
     "imageUnavailable": "Imagen no disponible",
-    "react": "Reaccionar"
+    "react": "Reaccionar",
+    "replyInThread": "Responder en hilo",
+    "threadTitle": "Hilo",
+    "threadReplies_one": "{{count}} respuesta",
+    "threadReplies_other": "{{count}} respuestas",
+    "threadEmpty": "Todavía no hay respuestas en este hilo.",
+    "pin": "Fijar mensaje",
+    "unpin": "Desfijar mensaje",
+    "pinnedDone": "Mensaje fijado",
+    "unpinned": "Mensaje desfijado",
+    "unpinConfirmTitle": "¿Desfijar mensaje?",
+    "unpinConfirmBody": "Dejará de aparecer fijado en la parte superior del chat.",
+    "save": "Guardar mensaje",
+    "unsave": "Quitar de guardados",
+    "savedDone": "Guardado en tus mensajes",
+    "unsavedDone": "Quitado de guardados",
+    "messageInfo": "Info del mensaje",
+    "messageInfoTitle": "Info del mensaje",
+    "infoSentAt": "Enviado",
+    "infoEditedAt": "Editado",
+    "infoReadBy": "Leído por",
+    "infoDeliveredTo": "Entregado a",
+    "infoPending": "Pendiente",
+    "infoNobodyYet": "Todavía nadie",
+    "searchInChat": "Buscar en el chat",
+    "searchPlaceholder": "Buscar palabras en esta conversación",
+    "searchMinHint": "Escribí al menos 2 caracteres para buscar.",
+    "searchNoResults": "No se encontraron mensajes con esa búsqueda.",
+    "jumpNotLoaded": "El mensaje es muy antiguo y todavía no está cargado en pantalla."
   },
   "messageTypes": {
     "media": "📎 Archivo adjunto",
@@ -93,7 +121,8 @@
     "retry": "Reintentar",
     "cancel": "Cancelar",
     "close": "Cerrar",
-    "download": "Descargar"
+    "download": "Descargar",
+    "sending": "Enviando…"
   },
   "tabs": {
     "chats": "Chats",
@@ -230,17 +259,42 @@
     "anonymous": "Anónima",
     "closed": "Cerrada",
     "votes_one": "{{count}} voto",
-    "votes_other": "{{count}} votos"
+    "votes_other": "{{count}} votos",
+    "createTitle": "Crear encuesta",
+    "questionLabel": "Pregunta",
+    "questionPlaceholder": "¿Qué querés preguntar?",
+    "optionsLabel": "Opciones",
+    "optionPlaceholder": "Opción {{index}}",
+    "addOption": "Agregar opción",
+    "removeOption": "Quitar opción",
+    "allowMultiple": "Permitir varias respuestas",
+    "allowMultipleHint": "Cada persona puede elegir más de una opción.",
+    "anonymousVotes": "Voto anónimo",
+    "anonymousVotesHint": "No se muestra quién votó cada opción.",
+    "createSubmit": "Publicar encuesta",
+    "closeAction": "Cerrar encuesta",
+    "closeConfirmTitle": "¿Cerrar encuesta?",
+    "closeConfirmBody": "Nadie podrá votar ni cambiar su voto después de cerrarla."
   },
   "location": {
     "open": "Abrir en el mapa"
   },
   "contactShare": {
     "unknown": "Contacto",
-    "message": "Enviar mensaje"
+    "message": "Enviar mensaje",
+    "pickTitle": "Compartir contacto",
+    "searchPlaceholder": "Buscar por nombre o usuario",
+    "emptyHint": "Escribí al menos 2 letras para buscar personas en tu organización."
   },
   "code": {
-    "copied": "Copiado"
+    "copied": "Copiado",
+    "createTitle": "Fragmento de código",
+    "languageLabel": "Lenguaje",
+    "placeholder": "Pegá o escribí tu código acá…",
+    "sendSubmit": "Enviar código",
+    "lang": {
+      "plaintext": "Texto"
+    }
   },
   "profile": {
     "title": "Mi perfil",
@@ -257,5 +311,48 @@
     "saveError": "No se pudieron guardar los cambios.",
     "photoError": "No se pudo cambiar la foto.",
     "photoOnlyImages": "Elegí una imagen, no un video."
+  },
+  "saved": {
+    "title": "Mensajes guardados",
+    "loadError": "No se pudieron cargar los mensajes guardados.",
+    "emptyTitle": "Sin mensajes guardados",
+    "emptyHint": "Mantené presionado cualquier mensaje y tocá «Guardar mensaje» para tenerlo siempre a mano."
+  },
+  "stickers": {
+    "title": "Emojis y Stickers",
+    "tabEmojis": "Emojis",
+    "tabStickers": "Stickers",
+    "tabGifs": "GIFs",
+    "searchEmojis": "Buscar emojis",
+    "searchStickers": "Buscar en tus stickers",
+    "searchGifs": "Buscar GIFs en Giphy",
+    "noEmojis": "No encontramos emojis para esa búsqueda.",
+    "emojiCategories": {
+      "smileys": "Caras",
+      "gestures": "Gestos",
+      "hearts": "Corazones y brillos",
+      "work": "Trabajo y tech",
+      "celebration": "Fiesta y ocio",
+      "food": "Comida y bebida",
+      "symbols": "Símbolos"
+    },
+    "upload": "Subir",
+    "recents": "Recientes",
+    "collection": "Mis stickers",
+    "emptyTitle": "Todavía no tenés stickers",
+    "emptyHint": "Subí imágenes o guardá stickers recibidos en los chats.",
+    "stickerLabel": "Sticker",
+    "favorite": "Marcar favorito",
+    "unfavorite": "Quitar de favoritos",
+    "onlyImages": "Elegí una imagen (PNG, WebP, GIF o JPG).",
+    "uploadError": "No se pudo subir el sticker.",
+    "saveToCollection": "Guardar en mis stickers",
+    "savedToCollection": "Guardado en tus stickers",
+    "giphyNotConfiguredTitle": "GIFs no configurados",
+    "giphyNotConfiguredHint": "Configurá EXPO_PUBLIC_GIPHY_API_KEY en el .env de mobile para buscar y enviar GIFs de Giphy.",
+    "giphyError": "No se pudieron cargar los GIFs.",
+    "noGifs": "No encontramos GIFs para esa búsqueda.",
+    "expand": "Expandir",
+    "collapse": "Contraer"
   }
 }

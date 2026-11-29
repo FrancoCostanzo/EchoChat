@@ -2,10 +2,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState } from "react-native";
 import { create } from "zustand";
 import type { ConversationResponse, CreateConversationRequest, MemberResponse } from "@shared/types/conversation";
-import type { MessageReaction, MessageResponse } from "@shared/types/message";
-import type { PollResponse } from "@shared/types/poll";
+import type { LinkPreview, MessageReaction, MessageResponse } from "@shared/types/message";
+import type { CreatePollRequest, PollResponse } from "@shared/types/poll";
+import type { UserStickerResponse } from "@shared/types/sticker";
 import type { UploadFile } from "@/lib/api";
-import { conversationsApi, messagesApi, pollsApi, storageApi } from "@/lib/endpoints";
+import { conversationsApi, messagesApi, pollsApi, stickersApi, storageApi } from "@/lib/endpoints";
+import type { GiphyGif } from "@/lib/giphy";
 import { detectBodyFormat } from "@/lib/markdown";
 import { setActiveConversationForPush } from "@/lib/push";
 import { getSocket } from "@/lib/socket";
@@ -78,6 +80,28 @@ interface ChatState {
   toggleReaction: (message: ChatMessage, emoji: string) => Promise<void>;
   /** Votar (o cambiar el voto) en una encuesta; `[]` retira el voto. */
   votePoll: (message: ChatMessage, optionIds: string[]) => Promise<void>;
+  /** Crea una encuesta en la conversación. */
+  createPoll: (data: CreatePollRequest) => Promise<MessageResponse>;
+  /** Cierra una encuesta abierta (autor o admin/mod). */
+  closePoll: (message: ChatMessage) => Promise<void>;
+  /** Fija un mensaje en la conversación (optimista con rollback). */
+  pinMessage: (conversationId: string, message: ChatMessage) => Promise<void>;
+  /** Quita el mensaje fijado de la conversación (optimista con rollback). */
+  unpinMessage: (conversationId: string, messageId: string) => Promise<void>;
+  /** Guarda o quita de guardados un mensaje (optimista con rollback). */
+  toggleSaveMessage: (message: ChatMessage) => Promise<boolean>;
+  /** Envía un fragmento de código con lenguaje. */
+  sendCode: (conversationId: string, code: string, language: string, replyTo?: ChatMessage | null) => Promise<void>;
+  /** Comparte una tarjeta de contacto. */
+  sendContact: (
+    conversationId: string,
+    user: { id: string; username: string; display_name?: string | null },
+    replyTo?: ChatMessage | null,
+  ) => Promise<void>;
+  /** Envía un sticker personal guardado. */
+  sendSticker: (conversationId: string, sticker: UserStickerResponse, replyTo?: ChatMessage | null) => Promise<void>;
+  /** Envía un GIF de Giphy. */
+  sendGif: (conversationId: string, gif: GiphyGif, replyTo?: ChatMessage | null) => Promise<void>;
   /** Reenvía un mensaje a otras conversaciones (endpoint /messages/:id/forward). */
   forwardMessage: (message: ChatMessage, conversationIds: string[]) => Promise<void>;
   emitTyping: (conversationId: string, isTyping: boolean) => void;
@@ -392,6 +416,148 @@ export const useChatStore = create<ChatState>()((set, get) => {
       set((s) => ({ messages: patchMessage(s.messages, message.conversation_id, message.id, { poll: data }) }));
     },
 
+    createPoll: async (data) => {
+      const { data: msg } = await pollsApi.create(data);
+      set((s) => ({
+        messages: {
+          ...s.messages,
+          [data.conversation_id]: upsert(s.messages[data.conversation_id], { ...(msg as ChatMessage), _animateIn: true }),
+        },
+      }));
+      bumpConversation(msg, 0);
+      return msg;
+    },
+
+    closePoll: async (message) => {
+      const pollId = message.poll?.id;
+      if (!pollId) return;
+      const { data } = await pollsApi.close(pollId);
+      set((s) => ({ messages: patchMessage(s.messages, message.conversation_id, message.id, { poll: data }) }));
+    },
+
+    pinMessage: async (conversationId, message) => {
+      const prev = get().pinned[conversationId] ?? null;
+      set((s) => ({ pinned: { ...s.pinned, [conversationId]: message } }));
+      try {
+        await messagesApi.pin(conversationId, message.id);
+      } catch (err) {
+        set((s) => ({ pinned: { ...s.pinned, [conversationId]: prev } }));
+        throw err;
+      }
+    },
+
+    unpinMessage: async (conversationId, messageId) => {
+      const prev = get().pinned[conversationId] ?? null;
+      set((s) => ({ pinned: { ...s.pinned, [conversationId]: null } }));
+      try {
+        await messagesApi.unpin(conversationId, messageId);
+      } catch (err) {
+        set((s) => ({ pinned: { ...s.pinned, [conversationId]: prev } }));
+        throw err;
+      }
+    },
+
+    toggleSaveMessage: async (message) => {
+      const nextSaved = !message.is_saved;
+      set((s) => ({
+        messages: patchMessage(s.messages, message.conversation_id, message.id, { is_saved: nextSaved }),
+      }));
+      try {
+        if (nextSaved) await messagesApi.save(message.id);
+        else await messagesApi.unsave(message.id);
+        return nextSaved;
+      } catch (err) {
+        set((s) => ({
+          messages: patchMessage(s.messages, message.conversation_id, message.id, { is_saved: !nextSaved }),
+        }));
+        throw err;
+      }
+    },
+
+    sendCode: async (conversationId, code, language, replyTo) => {
+      const { data } = await messagesApi.send({
+        conversation_id: conversationId,
+        type: "code",
+        body: code.trimEnd(),
+        reply_to_id: replyTo?.id ?? null,
+        metadata: { language: language || "plaintext" },
+      });
+      set((s) => ({
+        messages: {
+          ...s.messages,
+          [conversationId]: upsert(s.messages[conversationId], { ...(data as ChatMessage), _animateIn: true }),
+        },
+      }));
+      bumpConversation(data, 0);
+    },
+
+    sendContact: async (conversationId, user, replyTo) => {
+      const { data } = await messagesApi.send({
+        conversation_id: conversationId,
+        type: "contact",
+        body: user.display_name || user.username,
+        reply_to_id: replyTo?.id ?? null,
+        metadata: { user_id: user.id },
+      });
+      set((s) => ({
+        messages: {
+          ...s.messages,
+          [conversationId]: upsert(s.messages[conversationId], { ...(data as ChatMessage), _animateIn: true }),
+        },
+      }));
+      bumpConversation(data, 0);
+    },
+
+    sendSticker: async (conversationId, sticker, replyTo) => {
+      const { data } = await messagesApi.send({
+        conversation_id: conversationId,
+        type: "sticker",
+        reply_to_id: replyTo?.id ?? null,
+        metadata: {
+          sticker: {
+            source: "custom",
+            kind: "sticker",
+            object_id: sticker.object_id,
+            width: sticker.width,
+            height: sticker.height,
+          },
+        },
+      });
+      void stickersApi.markUsed(sticker.id).catch(() => {});
+      set((s) => ({
+        messages: {
+          ...s.messages,
+          [conversationId]: upsert(s.messages[conversationId], { ...(data as ChatMessage), _animateIn: true }),
+        },
+      }));
+      bumpConversation(data, 0);
+    },
+
+    sendGif: async (conversationId, gif, replyTo) => {
+      const { data } = await messagesApi.send({
+        conversation_id: conversationId,
+        type: "sticker",
+        reply_to_id: replyTo?.id ?? null,
+        metadata: {
+          sticker: {
+            source: "giphy",
+            kind: "gif",
+            url: gif.url,
+            width: gif.width,
+            height: gif.height,
+            alt: gif.title || null,
+          },
+        },
+      });
+      set((s) => ({
+        messages: {
+          ...s.messages,
+          [conversationId]: upsert(s.messages[conversationId], { ...(data as ChatMessage), _animateIn: true }),
+        },
+      }));
+      bumpConversation(data, 0);
+    },
+
     forwardMessage: async (message, conversationIds) => {
       await messagesApi.forward(message.id, conversationIds);
       // Los mensajes reenviados llegan por socket (message:new) a cada chat.
@@ -541,6 +707,19 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const onReaction = ({ messageId, reactions }: { messageId: string; reactions: MessageReaction[] }) =>
         set((s) => ({ messages: patchMessage(s.messages, undefined, messageId, { reactions }) }));
 
+      const onThreadCount = ({ messageId, thread_count }: { messageId: string; thread_count: number }) =>
+        set((s) => ({ messages: patchMessage(s.messages, undefined, messageId, { thread_count }) }));
+
+      const onLinkPreview = ({
+        messageId,
+        conversationId,
+        link_preview,
+      }: {
+        messageId: string;
+        conversationId?: string;
+        link_preview: LinkPreview;
+      }) => set((s) => ({ messages: patchMessage(s.messages, conversationId, messageId, { link_preview }) }));
+
       const onReceipt = ({ messageId, delivered_count, read_count }: { messageId: string; delivered_count: number; read_count: number }) =>
         set((s) => ({ messages: patchMessage(s.messages, undefined, messageId, { delivered_count, read_count }) }));
 
@@ -646,6 +825,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
       socket.on("message:edited", onPatch);
       socket.on("message:deleted", onPatch);
       socket.on("message:reaction", onReaction);
+      socket.on("message:thread_count", onThreadCount);
+      socket.on("message:link_preview", onLinkPreview);
       socket.on("poll:update", onPollUpdate);
       socket.on("message:receipt", onReceipt);
       socket.on("messages:read", onReadBatch);
@@ -663,6 +844,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
         socket.off("message:edited", onPatch);
         socket.off("message:deleted", onPatch);
         socket.off("message:reaction", onReaction);
+        socket.off("message:thread_count", onThreadCount);
+        socket.off("message:link_preview", onLinkPreview);
         socket.off("poll:update", onPollUpdate);
         socket.off("message:receipt", onReceipt);
         socket.off("messages:read", onReadBatch);

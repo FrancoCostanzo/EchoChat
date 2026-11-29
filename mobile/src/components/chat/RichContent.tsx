@@ -5,7 +5,7 @@ import { Spinner, Typography, useThemeColor } from "heroui-native";
 import { Check, Copy, ExternalLink, MapPin, MessageCircle } from "lucide-react-native";
 import { memo, useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { Linking, Pressable, View } from "react-native";
+import { Alert, Linking, Pressable, View } from "react-native";
 import Animated, { useAnimatedStyle, withSpring } from "react-native-reanimated";
 import type { UserResponse } from "@shared/types/user";
 import AnimatedPressable from "@/components/AnimatedPressable";
@@ -31,15 +31,42 @@ function PollBar({ ratio, own, voted }: { ratio: number; own: boolean; voted: bo
   );
 }
 
-const PollCard = memo(function PollCard({ message, own }: { message: ChatMessage; own: boolean }): JSX.Element | null {
+const PollCard = memo(function PollCard({
+  message,
+  own,
+  currentUserId,
+}: {
+  message: ChatMessage;
+  own: boolean;
+  currentUserId: string | null;
+}): JSX.Element | null {
   const { t } = useTranslation();
   const votePoll = useChatStore((s) => s.votePoll);
+  const closePoll = useChatStore((s) => s.closePoll);
   const [busy, setBusy] = useState(false);
   const poll = message.poll;
   if (!poll) return null;
 
+  const canClose = !poll.is_closed && !!currentUserId && message.sender_id === currentUserId;
   const fg = own ? "text-white" : "text-foreground";
   const muted = own ? "text-white/70" : "text-muted";
+
+  const handleClose = () => {
+    Alert.alert(t("poll.closeConfirmTitle"), t("poll.closeConfirmBody"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("poll.closeAction"),
+        style: "destructive",
+        onPress: () => {
+          setBusy(true);
+          void closePoll(message)
+            .then(() => haptics.success())
+            .catch(() => haptics.error())
+            .finally(() => setBusy(false));
+        },
+      },
+    ]);
+  };
 
   const toggle = async (optionId: string) => {
     if (poll.is_closed || busy) return;
@@ -108,11 +135,27 @@ const PollCard = memo(function PollCard({ message, own }: { message: ChatMessage
           </Pressable>
         );
       })}
-      <View className="flex-row items-center gap-2">
-        <Typography type="body-xs" className={muted}>
-          {t("poll.votes", { count: poll.total_votes })}
-        </Typography>
-        {busy ? <Spinner size="sm" /> : null}
+      <View className="flex-row items-center justify-between gap-2">
+        <View className="flex-row items-center gap-2">
+          <Typography type="body-xs" className={muted}>
+            {t("poll.votes", { count: poll.total_votes })}
+          </Typography>
+          {busy ? <Spinner size="sm" /> : null}
+        </View>
+        {canClose && (
+          <AnimatedPressable
+            scaleTo={0.94}
+            haptic="tap"
+            disabled={busy}
+            onPress={handleClose}
+            hitSlop={8}
+            className={`rounded-lg px-2 py-0.5 ${own ? "bg-white/15" : "bg-surface-secondary"}`}
+          >
+            <Typography type="body-xs" weight="semibold" className={fg}>
+              {t("poll.closeAction")}
+            </Typography>
+          </AnimatedPressable>
+        )}
       </View>
     </View>
   );
@@ -313,7 +356,7 @@ export default function RichContent({
   const meta = (message.metadata ?? {}) as Record<string, unknown>;
   switch (message.type) {
     case "poll":
-      return <PollCard message={message} own={own} />;
+      return <PollCard message={message} own={own} currentUserId={currentUserId} />;
     case "location":
       return typeof meta.lat === "number" && typeof meta.lng === "number" ? (
         <LocationCard lat={meta.lat} lng={meta.lng} label={typeof meta.label === "string" ? meta.label : null} own={own} />

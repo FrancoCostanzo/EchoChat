@@ -47,6 +47,8 @@ export default function AppLayout(): JSX.Element {
     >
       <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
       <Stack.Screen name="chat/[id]" />
+      <Stack.Screen name="thread/[id]" />
+      <Stack.Screen name="saved" />
       <Stack.Screen name="conversation/[id]" />
       <Stack.Screen name="new-group" options={{ animation: "slide_from_bottom" }} />
       <Stack.Screen name="channels" options={{ animation: "slide_from_bottom" }} />

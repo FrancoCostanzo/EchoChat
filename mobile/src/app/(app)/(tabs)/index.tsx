@@ -1,7 +1,7 @@
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
 import { Button, Typography, useThemeColor } from "heroui-native";
-import { AtSign, Bell, BellOff, Hash, Info, LogOut, MessageCircle, Pin, PinOff, SquarePen, Users, type LucideIcon } from "lucide-react-native";
+import { AtSign, Bell, BellOff, Bookmark, Hash, Info, LogOut, MessageCircle, Pin, PinOff, SquarePen, Users, type LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, RefreshControl, View } from "react-native";
@@ -129,16 +129,28 @@ export default function ChatsScreen(): JSX.Element {
       <ScreenHeader
         title={t("chats.title")}
         right={
-          <AnimatedPressable
-            scaleTo={0.9}
-            haptic="tap"
-            onPress={() => router.navigate("/contacts")}
-            hitSlop={8}
-            className="w-10 h-10 rounded-full items-center justify-center bg-accent shadow-overlay"
-            accessibilityLabel={t("chats.newChat")}
-          >
-            <SquarePen size={19} color="#FFFFFF" />
-          </AnimatedPressable>
+          <View className="flex-row items-center gap-2">
+            <AnimatedPressable
+              scaleTo={0.9}
+              haptic="tap"
+              onPress={() => router.push("/saved")}
+              hitSlop={8}
+              className="w-10 h-10 rounded-full items-center justify-center bg-surface border border-border"
+              accessibilityLabel={t("saved.title")}
+            >
+              <Bookmark size={18} color={foreground} />
+            </AnimatedPressable>
+            <AnimatedPressable
+              scaleTo={0.9}
+              haptic="tap"
+              onPress={() => router.navigate("/contacts")}
+              hitSlop={8}
+              className="w-10 h-10 rounded-full items-center justify-center bg-accent shadow-overlay"
+              accessibilityLabel={t("chats.newChat")}
+            >
+              <SquarePen size={19} color="#FFFFFF" />
+            </AnimatedPressable>
+          </View>
         }
       />
 
