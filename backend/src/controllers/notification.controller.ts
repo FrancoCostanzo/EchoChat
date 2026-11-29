@@ -65,6 +65,16 @@ class NotificationController {
     res.json({ status: 'success', message: 'Unsubscribed' });
   }
 
+  async registerExpoPush(req: AuthRequest, res: Response) {
+    const device = await pushService.registerExpoToken(req.user.id, req.body);
+    res.status(StatusCodes.CREATED).json({ status: 'success', data: device });
+  }
+
+  async unregisterExpoPush(req: AuthRequest, res: Response) {
+    await pushService.unregisterExpoToken(req.user.id, req.body.token);
+    res.json({ status: 'success', message: 'Unregistered' });
+  }
+
   async removePushDevice(req: AuthRequest, res: Response) {
     await pushService.removeDevice(req.user.id, req.params.deviceId);
     res.json({ status: 'success', message: 'Device removed' });

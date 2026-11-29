@@ -96,6 +96,17 @@ export const pushUnsubscribeDto = Joi.object<{ endpoint: string }>({
   endpoint: Joi.string().max(2000).required(),
 });
 
+/** Token de la app móvil: ExponentPushToken[...] (o ExpoPushToken[...]). */
+export const expoPushRegisterDto = Joi.object<{ token: string; platform?: string; device_name?: string }>({
+  token: Joi.string().pattern(/^Expo(nent)?PushToken\[[^\]]+\]$/).max(255).required(),
+  platform: Joi.string().valid('android', 'ios').allow(null),
+  device_name: Joi.string().max(255).allow(null, ''),
+});
+
+export const expoPushUnregisterDto = Joi.object<{ token: string }>({
+  token: Joi.string().max(255).required(),
+});
+
 export const pushActionDto = Joi.object<{ token: string }>({
   token: Joi.string().max(2000).required(),
 });

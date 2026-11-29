@@ -424,6 +424,17 @@ export interface PollVotes {
   voted_at: Generated<Timestamp | null>;
 }
 
+export interface ExpoPushTokens {
+  created_at: Generated<Timestamp>;
+  device_name: string | null;
+  failure_count: Generated<number>;
+  id: Generated<string>;
+  last_used_at: Timestamp | null;
+  platform: string | null;
+  token: string;
+  user_id: string;
+}
+
 export interface PushSubscriptions {
   auth: string;
   created_at: Generated<Timestamp>;
@@ -717,6 +728,7 @@ export interface DB {
   poll_votes: PollVotes;
   polls: Polls;
   push_subscriptions: PushSubscriptions;
+  expo_push_tokens: ExpoPushTokens;
   role_permissions: RolePermissions;
   roles: Roles;
   saved_messages: SavedMessages;

@@ -7,6 +7,8 @@ import {
   pushSubscribeDto,
   pushUnsubscribeDto,
   pushActionDto,
+  expoPushRegisterDto,
+  expoPushUnregisterDto,
 } from '../dtos';
 import { withAuth } from '../types/http';
 
@@ -35,6 +37,9 @@ router.get('/push/config', withAuth((req, res) => notificationController.getPush
 router.get('/push/devices', withAuth((req, res) => notificationController.listPushDevices(req, res)));
 router.post('/push/subscribe', validate(pushSubscribeDto), withAuth((req, res) => notificationController.subscribePush(req, res)));
 router.post('/push/unsubscribe', validate(pushUnsubscribeDto), withAuth((req, res) => notificationController.unsubscribePush(req, res)));
+// App móvil: token de Expo Push del teléfono.
+router.post('/push/expo', validate(expoPushRegisterDto), withAuth((req, res) => notificationController.registerExpoPush(req, res)));
+router.post('/push/expo/unregister', validate(expoPushUnregisterDto), withAuth((req, res) => notificationController.unregisterExpoPush(req, res)));
 router.delete('/push/devices/:deviceId', withAuth((req, res) => notificationController.removePushDevice(req, res)));
 router.post('/push/test', withAuth((req, res) => notificationController.sendTestPush(req, res)));
 router.get('/settings', withAuth((req, res) => notificationController.getSettings(req, res)));

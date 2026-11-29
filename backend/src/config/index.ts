@@ -109,6 +109,11 @@ interface AppConfig {
   messageEnc: { key: string | undefined; keyId: string };
   /** Web Push (VAPID). Sin las dos claves el canal push queda deshabilitado. */
   push: { publicKey: string; privateKey: string; subject: string };
+  /**
+   * Push de la app móvil vía el servicio de Expo (que entrega por FCM/APNs).
+   * Sólo sale tráfico a Expo si algún teléfono registró un token.
+   */
+  expoPush: { enabled: boolean; accessToken: string };
   /** SMTP. Sin `host` el canal email queda deshabilitado. */
   mail: { host: string; port: number; secure: boolean; user: string; pass: string; from: string };
   /** URL pública del frontend, para los links de los emails. */
@@ -363,6 +368,12 @@ const config: AppConfig = {
     // Contacto que los servicios de push (Google, Mozilla, Apple) usan si hay
     // un problema con los envíos: un mailto: o la URL de la instalación.
     subject: process.env.VAPID_SUBJECT || 'mailto:admin@localhost',
+  },
+  expoPush: {
+    // Apagable para instalaciones que no pueden hablar con servicios externos.
+    enabled: process.env.EXPO_PUSH_ENABLED !== 'false',
+    // Opcional: sólo si en la cuenta de Expo se activó "Enhanced Security for Push".
+    accessToken: process.env.EXPO_ACCESS_TOKEN || '',
   },
 
   mail: {

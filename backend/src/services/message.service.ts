@@ -11,9 +11,9 @@ import {
   pollRepository,
   gameRepository,
   systemSettingsRepository,
-  pushSubscriptionRepository,
 } from '../repositories';
 import notificationService from './notification.service';
+import pushService from './push.service';
 import storageService from './storage.service';
 import linkPreviewService, { firstUrl } from './linkPreview.service';
 import { NotFoundError, ForbiddenError, BadRequestError } from '../errors';
@@ -303,7 +303,7 @@ class MessageService {
       const mencionados = new Set(destinatariosDeMenciones(menciones, autorId));
       const miembros = await conversationRepository.getActiveMemberIds(mensaje.conversation_id);
       const candidatos = miembros.filter((id) => id !== autorId && !mencionados.has(id));
-      const suscriptos = await pushSubscriptionRepository.filterSubscribedUserIds(candidatos);
+      const suscriptos = await pushService.filterReachableUserIds(candidatos);
       if (suscriptos.length === 0) return;
 
       const conversacion = await conversationRepository.findById(mensaje.conversation_id);

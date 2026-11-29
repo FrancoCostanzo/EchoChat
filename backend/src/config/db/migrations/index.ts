@@ -3,6 +3,7 @@ import * as m001 from './001_initial';
 import * as m002 from './002_drop_triggers';
 import * as m003 from './003_arrays_to_json';
 import * as m004 from './004_call_recordings_egress';
+import * as m005 from './005_expo_push_tokens';
 
 /**
  * Migraciones del esquema, en orden. Para un cambio nuevo: crear
@@ -15,6 +16,7 @@ export const migrations: Record<string, Migration> = {
   '002_drop_triggers': m002,
   '003_arrays_to_json': m003,
   '004_call_recordings_egress': m004,
+  '005_expo_push_tokens': m005,
 };
 
 /** La migración que equivale al esquema histórico (.sql). */

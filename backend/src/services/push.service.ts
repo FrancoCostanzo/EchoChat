@@ -2,7 +2,8 @@ import jwt from 'jsonwebtoken';
 import webpush, { WebPushError } from 'web-push';
 import config from '../config';
 import logger from '../config/logger';
-import { pushSubscriptionRepository } from '../repositories';
+import { expoPushTokenRepository, pushSubscriptionRepository } from '../repositories';
+import type { ExpoPushTokenRow } from '../repositories/expoPushToken.repository';
 import type { PushSubscriptionRow } from '../repositories/pushSubscription.repository';
 import { BadRequestError, NotFoundError } from '../errors';
 import { t, type Idioma } from '../i18n';
@@ -58,6 +59,10 @@ const DEFAULT_TTL_SECONDS = 24 * 60 * 60;
 const MAX_FAILURES = 5;
 const ACTION_AUDIENCE = 'push-action';
 const ACTION_TOKEN_TTL = '7d';
+const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
+/** Límite de mensajes por request de la API de Expo. */
+const EXPO_CHUNK = 100;
+const EXPO_TIMEOUT_MS = 10_000;
 
 export type PushAction =
   | { act: 'read'; sub: string; conversationId: string; messageId: string }
@@ -83,13 +88,21 @@ function truncate(text: string, max = 180): string {
 }
 
 class PushService {
-  /** ¿Hay claves VAPID? Sin ellas el canal push no existe en esta instalación. */
+  /**
+   * ¿Existe el canal push en esta instalación? Alcanza con uno de los dos:
+   * Web Push (claves VAPID) o la app móvil (Expo).
+   */
   isConfigured(): boolean {
+    return ensureVapid() || config.expoPush.enabled;
+  }
+
+  /** ¿Hay claves VAPID? Sin ellas los navegadores no se pueden suscribir. */
+  isWebPushConfigured(): boolean {
     return ensureVapid();
   }
 
   getPublicKey(): string | null {
-    return this.isConfigured() ? config.push.publicKey : null;
+    return this.isWebPushConfigured() ? config.push.publicKey : null;
   }
 
   async subscribe(
@@ -97,7 +110,7 @@ class PushService {
     sub: { endpoint: string; keys: { p256dh: string; auth: string } },
     userAgent: string | null,
   ) {
-    if (!this.isConfigured()) throw new BadRequestError('Push notifications are not configured on this server');
+    if (!this.isWebPushConfigured()) throw new BadRequestError('Push notifications are not configured on this server');
     const row = await pushSubscriptionRepository.upsert(userId, {
       endpoint: sub.endpoint,
       p256dh: sub.keys.p256dh,
@@ -117,6 +130,34 @@ class PushService {
 
   async unsubscribeEndpoint(userId: string, endpoint: string) {
     await pushSubscriptionRepository.deleteByEndpoint(endpoint, userId);
+  }
+
+  /**
+   * De `userIds`, los que tienen algún dispositivo donde avisarles: un
+   * navegador suscripto a Web Push o un teléfono con la app.
+   */
+  async filterReachableUserIds(userIds: string[]): Promise<string[]> {
+    const [web, mobile] = await Promise.all([
+      this.isWebPushConfigured() ? pushSubscriptionRepository.filterSubscribedUserIds(userIds) : [],
+      config.expoPush.enabled ? expoPushTokenRepository.filterSubscribedUserIds(userIds) : [],
+    ]);
+    return [...new Set([...web, ...mobile])];
+  }
+
+  /** La app móvil registra su token de Expo al iniciar sesión (y en cada arranque). */
+  async registerExpoToken(userId: string, data: { token: string; platform?: string | null; device_name?: string | null }) {
+    if (!config.expoPush.enabled) throw new BadRequestError('Mobile push notifications are disabled on this server');
+    const row = await expoPushTokenRepository.upsert(userId, {
+      token: data.token,
+      platform: data.platform ?? null,
+      deviceName: data.device_name?.slice(0, 255) ?? null,
+    });
+    return { id: row.id, platform: row.platform, device_name: row.device_name, created_at: row.created_at };
+  }
+
+  /** Al cerrar sesión en el teléfono: que no le sigan llegando avisos de esta cuenta. */
+  async unregisterExpoToken(userId: string, token: string) {
+    await expoPushTokenRepository.deleteByToken(token, userId);
   }
 
   /** "Enviar prueba" desde Ajustes: va a todos los dispositivos, sin filtros de preferencias. */
@@ -239,6 +280,14 @@ class PushService {
   }
 
   async _deliver(userId: string, payload: PushPayload, ttl: number, urgency: 'normal' | 'high'): Promise<number> {
+    const [web, mobile] = await Promise.all([
+      this.isWebPushConfigured() ? this._deliverWeb(userId, payload, ttl, urgency) : 0,
+      config.expoPush.enabled ? this._deliverExpo(userId, payload, ttl, urgency) : 0,
+    ]);
+    return web + mobile;
+  }
+
+  async _deliverWeb(userId: string, payload: PushPayload, ttl: number, urgency: 'normal' | 'high'): Promise<number> {
     const subscriptions = await pushSubscriptionRepository.findByUser(userId);
     let delivered = 0;
     await Promise.all(subscriptions.map(async (sub) => {
@@ -257,6 +306,69 @@ class PushService {
     return delivered;
   }
 
+  /**
+   * Entrega a los teléfonos por la API de Expo Push. Las acciones de la
+   * notificación (marcar leído, rechazar llamada) son del service worker de la
+   * web; en el teléfono el toque abre la app en `data.url`.
+   */
+  async _deliverExpo(userId: string, payload: PushPayload, ttl: number, urgency: 'normal' | 'high'): Promise<number> {
+    const tokens = await expoPushTokenRepository.findByUser(userId);
+    if (tokens.length === 0) return 0;
+    let delivered = 0;
+    for (let i = 0; i < tokens.length; i += EXPO_CHUNK) {
+      const chunk = tokens.slice(i, i + EXPO_CHUNK);
+      const messages = chunk.map((row) => ({
+        to: row.token,
+        title: payload.title,
+        body: payload.body,
+        data: { url: payload.url, tag: payload.tag ?? null },
+        sound: 'default',
+        // Canales de Android que crea la app (mobile/src/lib/push.ts).
+        channelId: payload.requireInteraction ? 'calls' : 'messages',
+        priority: urgency === 'high' ? 'high' : 'default',
+        ttl,
+      }));
+      try {
+        const res = await fetch(EXPO_PUSH_URL, {
+          method: 'POST',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            ...(config.expoPush.accessToken ? { Authorization: `Bearer ${config.expoPush.accessToken}` } : {}),
+          },
+          body: JSON.stringify(messages),
+          signal: AbortSignal.timeout(EXPO_TIMEOUT_MS),
+        });
+        if (!res.ok) throw new Error(`Expo push HTTP ${res.status}`);
+        const { data: tickets } = (await res.json()) as { data?: ExpoTicket[] };
+        await Promise.all(chunk.map(async (row, index) => {
+          const ticket = tickets?.[index];
+          if (ticket?.status === 'ok') {
+            delivered++;
+            await expoPushTokenRepository.markDelivered(row.id);
+          } else {
+            await this._handleExpoFailure(row, ticket);
+          }
+        }));
+      } catch (err) {
+        // Error de red o de Expo: no es culpa de los tokens, no se cuentan como fallos.
+        logger.warn({ err: (err as Error).message, userId }, 'Expo push request failed');
+      }
+    }
+    return delivered;
+  }
+
+  async _handleExpoFailure(row: ExpoPushTokenRow, ticket: ExpoTicket | undefined) {
+    const error = ticket?.details?.error ?? null;
+    // La app se desinstaló o se revocó el permiso: el token no vuelve.
+    if (error === 'DeviceNotRegistered') {
+      await expoPushTokenRepository.deleteByToken(row.token);
+    } else {
+      await expoPushTokenRepository.markFailed(row.id, MAX_FAILURES);
+    }
+    logger.warn({ error, message: ticket?.message, tokenId: row.id }, 'Expo push delivery failed');
+  }
+
   async _handleFailure(sub: PushSubscriptionRow, err: unknown) {
     const status = err instanceof WebPushError ? err.statusCode : null;
     try {
@@ -271,6 +383,14 @@ class PushService {
       logger.warn({ status, err: (err as Error).message, subscriptionId: sub.id }, 'Push delivery failed');
     }
   }
+}
+
+/** Respuesta de la API de Expo por cada mensaje enviado. */
+interface ExpoTicket {
+  status: 'ok' | 'error';
+  id?: string;
+  message?: string;
+  details?: { error?: string };
 }
 
 function toDevice(row: PushSubscriptionRow) {

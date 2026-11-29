@@ -14,6 +14,7 @@ import stickerRepository from './sticker.repository';
 import broadcastRepository from './broadcast.repository';
 import notificationRepository from './notification.repository';
 import pushSubscriptionRepository from './pushSubscription.repository';
+import expoPushTokenRepository from './expoPushToken.repository';
 import emailRepository from './email.repository';
 import auditRepository from './audit.repository';
 import relationshipRepository from './relationship.repository';
@@ -38,6 +39,7 @@ export {
   broadcastRepository,
   notificationRepository,
   pushSubscriptionRepository,
+  expoPushTokenRepository,
   emailRepository,
   auditRepository,
   relationshipRepository,
