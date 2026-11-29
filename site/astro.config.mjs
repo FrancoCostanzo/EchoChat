@@ -7,8 +7,9 @@ import starlight from '@astrojs/starlight';
 const SITE_URL = process.env.ASTRO_SITE || 'https://echochat.netlify.app';
 // Subruta del deploy (p.ej. '/EchoChat' en GitHub Pages). Sin definir = raíz.
 const BASE_PATH = process.env.ASTRO_BASE;
-// Repositorio en GitHub (ajustar si el nombre del repo es distinto)
+// Repositorio en GitHub y Ko-fi
 const REPO_URL = 'https://github.com/FrancoCostanzo/EchoChat';
+const KOFI_URL = 'https://ko-fi.com/francocostanzo';
 
 // https://astro.build/config
 export default defineConfig({
@@ -77,7 +78,10 @@ export default defineConfig({
 					},
 				},
 			],
-			social: [{ icon: 'github', label: 'GitHub', href: REPO_URL }],
+			social: [
+				{ icon: 'github', label: 'GitHub', href: REPO_URL },
+				{ icon: 'heart', label: 'Ko-fi', href: KOFI_URL },
+			],
 			// Las páginas de portfolio (/) y FAQ (/faq) son páginas Astro propias;
 			// Starlight sólo gestiona la sección de documentación bajo /docs.
 			sidebar: [

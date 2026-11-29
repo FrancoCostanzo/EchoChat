@@ -1,7 +1,7 @@
 ---
 import PortfolioLayout from '../layouts/PortfolioLayout.astro';
 import MockAvatar from '../components/MockAvatar.astro';
-import { type Lang, docsPaths, pagePaths, getStrings } from '../i18n/strings';
+import { type Lang, REPO_URL, KOFI_URL, docsPaths, pagePaths, getStrings } from '../i18n/strings';
 
 interface Props {
 	lang: Lang;
@@ -10,21 +10,18 @@ interface Props {
 const { lang } = Astro.props;
 const t = getStrings(lang);
 
-const REPO_URL = 'https://github.com/FrancoCostanzo/EchoChat';
 const base = import.meta.env.BASE_URL.replace(/\/+$/, '');
 
-const features = t.features.items;
 const platforms = t.platforms.items;
 const stack = t.stack.groups;
 const numbers = t.stack.numbers;
+const bento = t.features.bento;
+const arch = t.architecture;
+const installTabs = t.install.tabs;
 
 const docsHref = `${base}${docsPaths[lang]}`;
 const faqHref = `${base}${pagePaths.faq[lang]}`;
-const installHref = `${base}${docsPaths[lang]}/instalacion`;
-
-const installCmd = `git clone ${REPO_URL}.git
-cd EchoChat && cp .env.example .env
-docker compose up -d`;
+const installHref = `${base}${docsPaths[lang]}/despliegue`;
 
 const chatScript = t.chatScript;
 const seedMessages = t.mockup.seedMessages;
@@ -34,11 +31,13 @@ const avatars = t.mockup.avatars;
 const contactAvatar = `${base}${avatars.contact}`;
 const installCopy = t.install.copy;
 const installCopied = t.install.copied;
+const accentSwatches = ['#7C5CFF', '#3DDC97', '#38BDF8', '#F472B6', '#F59E0B', '#FB7185', '#A78BFA'];
 ---
 
 <PortfolioLayout title={t.meta.title} lang={lang} page="home">
 	<!-- Hero -->
 	<section class="hero">
+		<div class="hero-grid-bg" aria-hidden="true"></div>
 		<div class="container hero-inner">
 			<div class="hero-copy">
 				<span class="eyebrow" data-reveal><span class="dot"></span> {t.hero.eyebrow}</span>
@@ -51,26 +50,25 @@ const installCopied = t.install.copied;
 				<div class="hero-actions" data-reveal style="--reveal-delay: 240ms">
 					<a class="btn btn-primary" href={docsHref} data-astro-prefetch="viewport">
 						{t.hero.viewDocs}
-						<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+						<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
 					</a>
-					<a class="btn btn-ghost" href={REPO_URL} target="_blank" rel="noopener">
-						<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.73.5.77 5.46.77 11.73c0 4.93 3.2 9.11 7.63 10.58.56.1.77-.24.77-.54v-1.9c-3.1.67-3.76-1.5-3.76-1.5-.5-1.3-1.24-1.64-1.24-1.64-1-.7.08-.68.08-.68 1.12.08 1.7 1.15 1.7 1.15 1 1.7 2.6 1.2 3.24.92.1-.72.39-1.2.7-1.47-2.47-.28-5.07-1.23-5.07-5.5 0-1.22.43-2.2 1.14-2.98-.11-.28-.5-1.4.11-2.9 0 0 .94-.3 3.07 1.13a10.6 10.6 0 0 1 5.6 0c2.12-1.43 3.06-1.13 3.06-1.13.61 1.5.22 2.62.11 2.9.71.78 1.13 1.76 1.13 2.98 0 4.28-2.6 5.21-5.08 5.49.4.34.76 1.02.76 2.06v3.05c0 .3.2.65.78.54a11.24 11.24 0 0 0 7.62-10.58C23.23 5.46 18.27.5 12 .5z"/></svg>
+					<a class="btn btn-ghost" href="#instalacion">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+						{t.hero.quickStart}
+					</a>
+					<a class="btn btn-ghost" href={REPO_URL} target="_blank" rel="noopener noreferrer">
+						<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.73.5.77 5.46.77 11.73c0 4.93 3.2 9.11 7.63 10.58.56.1.77-.24.77-.54v-1.9c-3.1.67-3.76-1.5-3.76-1.5-.5-1.3-1.24-1.64-1.24-1.64-1-.7.08-.68.08-.68 1.12.08 1.7 1.15 1.7 1.15 1 1.7 2.6 1.2 3.24.92.1-.72.39-1.2.7-1.47-2.47-.28-5.07-1.23-5.07-5.5 0-1.22.43-2.2 1.14-2.98-.11-.28-.5-1.4.11-2.9 0 0 .94-.3 3.07 1.13a10.6 10.6 0 0 1 5.6 0c2.12-1.43 3.06-1.13 3.06-1.13.61 1.5.22 2.62.11 2.9.71.78 1.13 1.76 1.13 2.98 0 4.28-2.6 5.21-5.08 5.49.4.34.76 1.02.76 2.06v3.05c0 .3.2.65.78.54a11.24 11.24 0 0 0 7.62-10.58C23.23 5.46 18.27.5 12 .5z"/></svg>
 						GitHub
 					</a>
 				</div>
 				<div class="hero-badges" data-reveal style="--reveal-delay: 320ms">
-					<span class="pill">Node.js</span>
-					<span class="pill">React 19</span>
-					<span class="pill">PostgreSQL</span>
-					<span class="pill">Socket.IO</span>
-					<span class="pill">MinIO</span>
-					<span class="pill">Docker</span>
+					{t.hero.badges.map((badge) => <span class="pill">{badge}</span>)}
 				</div>
 			</div>
 
-			<div class="mockup" data-reveal style="--reveal-delay: 200ms" aria-hidden="true">
-				<div class="mockup-glow"></div>
-				<div class="mockup-window">
+			<div class="mockup" data-reveal style="--reveal-delay: 200ms">
+				<div class="mockup-glow" aria-hidden="true"></div>
+				<div class="mockup-window" id="hero-mockup" data-active-view="direct">
 					<div class="mockup-canvas">
 						<nav class="mockup-dock" aria-hidden="true">
 							<span class="dock-orb is-brand is-active">
@@ -83,107 +81,201 @@ const installCopied = t.install.copied;
 							<span class="dock-orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></span>
 							<span class="dock-sep"></span>
 							<span class="dock-orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
-							<span class="dock-orb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
 						</nav>
 
 						<aside class="mockup-sidebar">
 							<div class="mock-sidebar-head">
-								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
 								<span>{t.mockup.chats}</span>
-								<span class="mock-sidebar-add">+</span>
+								<span class="mock-kbd">⌘K</span>
 							</div>
-							<div class="mock-search">
+							<div class="mock-search" aria-hidden="true">
 								<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
 								<span>{t.mockup.search}</span>
 							</div>
 							<div class="mock-conv-list">
 								<p class="mock-section-label">{t.mockup.directs} <span>2</span></p>
-								<div class="mock-conv is-active">
+								<button type="button" class="mock-conv is-active" data-mock-tab="direct" aria-pressed="true">
 									<span class="mock-conv-bar"></span>
 									<MockAvatar src={avatars.contact} alt={t.mockup.contactName} />
 									<span class="mock-conv-body">
 										<span class="mock-conv-top"><b>{t.mockup.contactName}</b><time>15:00</time></span>
 										<span class="mock-conv-preview">{t.mockup.previewActive}</span>
 									</span>
-								</div>
-								<div class="mock-conv">
+								</button>
+								<div class="mock-conv is-static" aria-hidden="true">
 									<MockAvatar src={avatars.contact2} alt={t.mockup.contact2Name} />
 									<span class="mock-conv-body">
 										<span class="mock-conv-top"><b>{t.mockup.contact2Name}</b><time>14:58</time></span>
 										<span class="mock-conv-preview">{t.mockup.preview1}</span>
 									</span>
 								</div>
-								<p class="mock-section-label">{t.mockup.groups} <span>2</span></p>
-								<div class="mock-conv">
+								<p class="mock-section-label">{t.mockup.groups} <span>1</span></p>
+								<button type="button" class="mock-conv" data-mock-tab="dev" aria-pressed="false">
+									<span class="mock-conv-bar"></span>
 									<span class="mock-avatar mock-avatar-grp">G</span>
-									<span class="mock-conv-body"><span class="mock-conv-top"><b>{t.mockup.groupDev}</b></span></span>
-								</div>
+									<span class="mock-conv-body">
+										<span class="mock-conv-top"><b>{t.mockup.groupDev}</b><time>14:42</time></span>
+										<span class="mock-conv-preview">{t.mockup.previewDev}</span>
+									</span>
+								</button>
 								<p class="mock-section-label">{t.mockup.channels} <span>1</span></p>
-								<div class="mock-conv">
+								<button type="button" class="mock-conv" data-mock-tab="channel" aria-pressed="false">
+									<span class="mock-conv-bar"></span>
 									<span class="mock-avatar mock-avatar-ch">#</span>
-									<span class="mock-conv-body"><span class="mock-conv-top"><b>{t.mockup.channelGeneral}</b></span></span>
-								</div>
+									<span class="mock-conv-body">
+										<span class="mock-conv-top"><b>{t.mockup.channelGeneral}</b><time>09:15</time></span>
+										<span class="mock-conv-preview">{t.mockup.previewAnnounce}</span>
+									</span>
+								</button>
 							</div>
-							<div class="mock-user-panel">
+							<div class="mock-user-panel" aria-hidden="true">
 								<MockAvatar src={avatars.me} alt={t.mockup.userDisplay} />
 								<span class="mock-user-meta"><b>{t.mockup.userDisplay}</b><small>{t.mockup.userHandle}</small></span>
-								<span class="mock-user-cog">⚙</span>
+								<span class="mock-online-dot"></span>
 							</div>
 						</aside>
 
 						<div class="mockup-chat">
-							<div class="mock-chat-head">
-								<MockAvatar src={avatars.contact} alt={t.mockup.contactName} />
-								<span class="mock-chat-title">
-									<b>{t.mockup.contactName}</b>
-									<small><span class="mock-presence-dot mock-presence-away"></span>{t.mockup.away}</small>
-								</span>
-								<span class="mock-chat-actions">
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="3"/></svg>
-								</span>
+							<!-- Switcher compacto visible en pantallas chicas donde el sidebar se oculta -->
+							<div class="mock-mobile-tabs">
+								<button type="button" class="is-active" data-mock-tab="direct">{t.mockup.contactName.split(' ')[0]}</button>
+								<button type="button" data-mock-tab="dev">#{t.mockup.groupDev}</button>
+								<button type="button" data-mock-tab="channel">#{t.mockup.channelGeneral}</button>
 							</div>
-							<div class="chat-body" id="mock-body">
-								<div class="mock-day-sep"><span>{t.mockup.today}</span></div>
-								{
-									seedMessages.map((m) => (
-										<div class:list={['mkmsg', { 'is-me': m.who === 'me' }]}>
-											{m.who !== 'me' && (
-												<MockAvatar src={avatars.contact} alt={m.name ?? t.mockup.contactName} />
-											)}
-											<div class="msg-col">
-												{m.who !== 'me' && (
-													<div class="meta">
-														<b>{m.name}</b>
-														<time>{m.time}</time>
-													</div>
-												)}
-												<div class="bubble">{m.text}</div>
-												{m.who === 'me' && (
-													<span class="mkmsg-foot">
-														<time>{m.time}</time>
-														<span class="mkmsg-status" aria-hidden="true">
-															<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-															<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-														</span>
-													</span>
-												)}
-											</div>
-										</div>
-									))
-								}
-								<div class="mock-call-row">
-									<span class="mock-call-icon">
-										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+
+							<!-- Vista 1: Chat directo en vivo -->
+							<div class="mock-view is-active" data-mock-panel="direct">
+								<div class="mock-chat-head">
+									<MockAvatar src={avatars.contact} alt={t.mockup.contactName} />
+									<span class="mock-chat-title">
+										<b>{t.mockup.contactName}</b>
+										<small class="is-online"><span class="mock-presence-dot mock-presence-online"></span>{t.mockup.online}</small>
 									</span>
-									<span>{t.mockup.voiceCall}</span>
+									<span class="mock-chat-actions" aria-hidden="true">
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="3"/></svg>
+									</span>
+								</div>
+								<div class="chat-body" id="mock-body">
+									<div class="mock-day-sep"><span>{t.mockup.today}</span></div>
+									{
+										seedMessages.map((m) => (
+											<div class:list={['mkmsg', { 'is-me': m.who === 'me' }]}>
+												{m.who !== 'me' && (
+													<MockAvatar src={avatars.contact} alt={m.name ?? t.mockup.contactName} />
+												)}
+												<div class="msg-col">
+													{m.who !== 'me' && (
+														<div class="meta">
+															<b>{m.name}</b>
+															<time>{m.time}</time>
+														</div>
+													)}
+													<div class="bubble">{m.text}</div>
+													{'reactions' in m && m.reactions && (
+														<div class="mock-reactions" aria-hidden="true">
+															{m.reactions.map((r) => (
+																<span class="mock-react">{r.emoji} <em>{r.count}</em></span>
+															))}
+														</div>
+													)}
+													{m.who === 'me' && (
+														<span class="mkmsg-foot">
+															<time>{m.time}</time>
+															<span class="mkmsg-status" aria-hidden="true">
+																<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+																<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+															</span>
+														</span>
+													)}
+												</div>
+											</div>
+										))
+									}
+									<div class="mock-call-row">
+										<span class="mock-call-icon">
+											<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+										</span>
+										<span>{t.mockup.voiceCall}</span>
+									</div>
+								</div>
+								<div class="mk-typing" id="mock-typing">
+									<span class="dots"><i></i><i></i><i></i></span>
+									<span id="mock-typing-name">{t.mockup.typing}</span>
 								</div>
 							</div>
-							<div class="mk-typing" id="mock-typing">
-								<span class="dots"><i></i><i></i><i></i></span>
-								<span id="mock-typing-name">{t.mockup.typing}</span>
+
+							<!-- Vista 2: Grupo Dev (código + encuesta en vivo) -->
+							<div class="mock-view" data-mock-panel="dev">
+								<div class="mock-chat-head">
+									<span class="mock-avatar mock-avatar-grp">G</span>
+									<span class="mock-chat-title">
+										<b>{t.mockup.groupDev}</b>
+										<small class="is-online"><span class="mock-presence-dot mock-presence-online"></span>{t.mockup.membersOnline}</small>
+									</span>
+								</div>
+								<div class="chat-body chat-body--static">
+									<div class="mkmsg is-instant">
+										<MockAvatar src={avatars.contact2} alt={t.mockup.devView.codeSender} />
+										<div class="msg-col">
+											<div class="meta">
+												<b>{t.mockup.devView.codeSender}</b>
+												<time>{t.mockup.devView.codeTime}</time>
+											</div>
+											<div class="bubble">
+												<p class="mock-bubble-p">{t.mockup.devView.codeText}</p>
+												<pre class="mock-code"><code>{t.mockup.devView.codeSnippet}</code></pre>
+											</div>
+										</div>
+									</div>
+									<div class="mock-poll-card">
+										<div class="mock-poll-head">
+											<span class="mock-poll-icon">📊</span>
+											<b>{t.mockup.devView.pollQuestion}</b>
+										</div>
+										<div class="mock-poll-options">
+											{t.mockup.devView.pollOptions.map((opt, idx) => (
+												<div class:list={['mock-poll-opt', { 'is-lead': idx === 0 }]}>
+													<div class="mock-poll-fill" style={`width: ${opt.pct}%`}></div>
+													<span class="mock-poll-label">{opt.label}</span>
+													<span class="mock-poll-pct">{opt.pct}%</span>
+												</div>
+											))}
+										</div>
+										<span class="mock-poll-meta">{t.mockup.devView.pollMeta}</span>
+									</div>
+								</div>
 							</div>
-							<div class="mock-composer">
+
+							<!-- Vista 3: Canal oficial + Difusión -->
+							<div class="mock-view" data-mock-panel="channel">
+								<div class="mock-chat-head">
+									<span class="mock-avatar mock-avatar-ch">#</span>
+									<span class="mock-chat-title">
+										<b>#{t.mockup.channelGeneral}</b>
+										<small>{t.mockup.officialChannel}</small>
+									</span>
+								</div>
+								<div class="chat-body chat-body--static">
+									<div class="mock-broadcast-card">
+										<div class="mock-broadcast-top">
+											<span class="mock-broadcast-badge">{t.mockup.channelView.badge}</span>
+											<time>{t.mockup.channelView.time}</time>
+										</div>
+										<h4>{t.mockup.channelView.title}</h4>
+										<p>{t.mockup.channelView.body}</p>
+										<div class="mock-broadcast-foot">
+											<span class="mock-broadcast-read">
+												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+												{t.mockup.channelView.readStats}
+											</span>
+										</div>
+									</div>
+								</div>
+							</div>
+
+							<div class="mock-composer" aria-hidden="true">
 								<div class="mock-format-bar">
 									<span>B</span><span>I</span><span>U</span><span>S</span><span>&lt;&gt;</span><span>[]</span>
 								</div>
@@ -197,10 +289,50 @@ const installCopied = t.install.copied;
 						</div>
 					</div>
 				</div>
+				<p class="mockup-hint">
+					<span class="mockup-hint-dot" aria-hidden="true"></span>
+					{t.mockup.hint}
+				</p>
 			</div>
 		</div>
 	</section>
 
+	<!-- Highlights Strip -->
+	<section class="highlights-strip" aria-label="Highlights">
+		<div class="container">
+			<div class="highlights-grid" data-reveal>
+				{
+					t.highlights.map((h) => (
+						<div class="highlight-item">
+							<span class="highlight-icon" aria-hidden="true">
+								{h.icon === 'database' && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>
+								)}
+								{h.icon === 'layers' && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+								)}
+								{h.icon === 'shield' && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
+								)}
+								{h.icon === 'video' && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="3"/></svg>
+								)}
+								{h.icon === 'devices' && (
+									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="14" height="11" rx="2"/><path d="M6 18h6"/><rect x="16" y="10" width="6" height="11" rx="1.5"/></svg>
+								)}
+							</span>
+							<div class="highlight-copy">
+								<b>{h.label}</b>
+								<span>{h.sub}</span>
+							</div>
+						</div>
+					))
+				}
+			</div>
+		</div>
+	</section>
+
+	<!-- Bento Features -->
 	<section class="section" id="features">
 		<div class="container">
 			<div class="section-head" data-reveal>
@@ -208,78 +340,313 @@ const installCopied = t.install.copied;
 				<h2>{t.features.title}</h2>
 				<p>{t.features.subtitle}</p>
 			</div>
-			<div class="features">
-				{
-					features.map((f, i) => (
-						<article class="card" data-reveal style={`--reveal-delay: ${(i % 3) * 90}ms`}>
-							<div class="icon">
-								{f.icon === 'message' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-										<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-										<path d="M8 9h8M8 13h5" />
-									</svg>
-								)}
-								{f.icon === 'video' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-										<polygon points="23 7 16 12 23 17 23 7" />
-										<rect x="1" y="5" width="15" height="14" rx="3" />
-									</svg>
-								)}
-								{f.icon === 'hash' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-										<path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18" />
-									</svg>
-								)}
-								{f.icon === 'megaphone' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-										<path d="M3 11l18-7v18L3 15v-4z" />
-										<path d="M11.6 16.8a3 3 0 1 1-5.8-1.6" />
-									</svg>
-								)}
-								{f.icon === 'chart' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-										<path d="M3 3v18h18" />
-										<path d="M7 15v3M12 10v8M17 6v12" />
-									</svg>
-								)}
-								{f.icon === 'shield' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-										<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-										<path d="M9 12l2 2 4-4" />
-									</svg>
-								)}
-								{f.icon === 'folder' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-										<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-									</svg>
-								)}
-								{f.icon === 'bell' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-										<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-										<path d="M13.73 21a2 2 0 0 1-3.46 0" />
-									</svg>
-								)}
-								{f.icon === 'globe' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-										<circle cx="12" cy="12" r="10" />
-										<path d="M2 12h20" />
-										<path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-									</svg>
-								)}
+
+			<div class="bento-grid">
+				<!-- 1. Messaging (span 7) -->
+				<article class="bento-card bento-span-7" data-reveal>
+					<div class="bento-top">
+						<span class="bento-badge">{bento.messaging.badge}</span>
+						<h3>{bento.messaging.title}</h3>
+						<p>{bento.messaging.description}</p>
+					</div>
+					<div class="bento-visual bento-visual--chat" aria-hidden="true">
+						<div class="bv-msg">
+							<span class="bv-avatar">JP</span>
+							<div class="bv-msg-content">
+								<div class="bv-msg-meta"><b>{bento.messaging.mockAuthor}</b><span>14:52</span></div>
+								<p>{bento.messaging.mockMsg}</p>
+								<div class="bv-msg-bar">
+									<span class="bv-chip">🚀 4</span>
+									<span class="bv-chip">✅ 2</span>
+									<span class="bv-thread">↳ {bento.messaging.mockThread}</span>
+								</div>
 							</div>
-							<h3>{f.title}</h3>
-							<ul>
-								{f.items.map((it) => (
-									<li>{it}</li>
-								))}
-							</ul>
-						</article>
-					))
-				}
+						</div>
+					</div>
+					<div class="bento-chips">
+						{bento.messaging.chips.map((c) => <span>{c}</span>)}
+					</div>
+				</article>
+
+				<!-- 2. Calls (span 5) -->
+				<article class="bento-card bento-span-5" data-reveal style="--reveal-delay: 80ms">
+					<div class="bento-top">
+						<span class="bento-badge bento-badge--energy">{bento.calls.badge}</span>
+						<h3>{bento.calls.title}</h3>
+						<p>{bento.calls.description}</p>
+					</div>
+					<div class="bento-visual bento-visual--call" aria-hidden="true">
+						<div class="bv-call-head">
+							<span class="bv-live-dot"></span>
+							<span>{bento.calls.mockStatus}</span>
+						</div>
+						<div class="bv-call-tiles">
+							<div class="bv-tile">
+								<span class="bv-tile-orb">FC</span>
+								<div class="bv-wave"><i></i><i></i><i></i><i></i><i></i></div>
+							</div>
+							<div class="bv-tile">
+								<span class="bv-tile-orb is-alt">MG</span>
+								<div class="bv-wave is-calm"><i></i><i></i><i></i><i></i><i></i></div>
+							</div>
+						</div>
+					</div>
+					<div class="bento-chips">
+						{bento.calls.chips.map((c) => <span>{c}</span>)}
+					</div>
+				</article>
+
+				<!-- 3. Channels, Broadcasts & Polls (span 5) -->
+				<article class="bento-card bento-span-5" data-reveal>
+					<div class="bento-top">
+						<span class="bento-badge">{bento.channels.badge}</span>
+						<h3>{bento.channels.title}</h3>
+						<p>{bento.channels.description}</p>
+					</div>
+					<div class="bento-visual bento-visual--poll" aria-hidden="true">
+						<div class="bv-poll-title">{bento.channels.pollTitle}</div>
+						<div class="bv-poll-row">
+							<div class="bv-poll-bar"><span style="width: 72%"></span></div>
+							<div class="bv-poll-meta"><span>{bento.channels.pollA}</span><b>72%</b></div>
+						</div>
+						<div class="bv-poll-row">
+							<div class="bv-poll-bar is-sec"><span style="width: 28%"></span></div>
+							<div class="bv-poll-meta"><span>{bento.channels.pollB}</span><b>28%</b></div>
+						</div>
+					</div>
+					<div class="bento-chips">
+						{bento.channels.chips.map((c) => <span>{c}</span>)}
+					</div>
+				</article>
+
+				<!-- 4. Security & Enterprise Identity (span 7) -->
+				<article class="bento-card bento-span-7" data-reveal style="--reveal-delay: 80ms">
+					<div class="bento-top">
+						<span class="bento-badge bento-badge--energy">{bento.security.badge}</span>
+						<h3>{bento.security.title}</h3>
+						<p>{bento.security.description}</p>
+					</div>
+					<div class="bento-visual bento-visual--security" aria-hidden="true">
+						{
+							bento.security.chips.map((item) => (
+								<div class="bv-sec-node">
+									<span class="bv-sec-dot"></span>
+									<span>{item}</span>
+								</div>
+							))
+						}
+					</div>
+				</article>
+
+				<!-- 5. Storage & Pipeline (span 6) -->
+				<article class="bento-card bento-span-6" data-reveal>
+					<div class="bento-top">
+						<span class="bento-badge">{bento.storage.badge}</span>
+						<h3>{bento.storage.title}</h3>
+						<p>{bento.storage.description}</p>
+					</div>
+					<div class="bento-visual bento-visual--pipeline" aria-hidden="true">
+						{
+							bento.storage.pipeline.map((step, i) => (
+								<>
+									<span class:list={['bv-pipe-step', { 'is-accent': i === 1 || i === 3 }]}>{step}</span>
+									{i < bento.storage.pipeline.length - 1 && <span class="bv-pipe-arrow">→</span>}
+								</>
+							))
+						}
+					</div>
+					<div class="bento-chips">
+						{bento.storage.chips.map((c) => <span>{c}</span>)}
+					</div>
+				</article>
+
+				<!-- 6. Admin, Monitoring & UX (span 6) -->
+				<article class="bento-card bento-span-6" data-reveal style="--reveal-delay: 80ms">
+					<div class="bento-top">
+						<span class="bento-badge">{bento.admin.badge}</span>
+						<h3>{bento.admin.title}</h3>
+						<p>{bento.admin.description}</p>
+					</div>
+					<div class="bento-visual bento-visual--telemetry" aria-hidden="true">
+						<div class="bv-tel-head">
+							<span class="bv-tel-status"><i class="bv-live-dot"></i> {bento.admin.metricLabel}</span>
+							<span class="bv-swatches">
+								{accentSwatches.map((hex) => <i style={`background:${hex}`}></i>)}
+							</span>
+						</div>
+						<svg class="bv-spark" viewBox="0 0 280 56" fill="none" preserveAspectRatio="none">
+							<defs>
+								<linearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1">
+									<stop offset="0%" stop-color="currentColor" stop-opacity="0.32" />
+									<stop offset="100%" stop-color="currentColor" stop-opacity="0" />
+								</linearGradient>
+							</defs>
+							<path d="M0 44 L24 38 L52 40 L80 26 L112 31 L142 18 L172 22 L204 12 L238 17 L280 8 L280 56 L0 56 Z" fill="url(#spark-fill)" />
+							<path d="M0 44 L24 38 L52 40 L80 26 L112 31 L142 18 L172 22 L204 12 L238 17 L280 8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+						</svg>
+					</div>
+					<div class="bento-chips">
+						{bento.admin.chips.map((c) => <span>{c}</span>)}
+					</div>
+				</article>
 			</div>
 		</div>
 	</section>
 
+	<!-- Flagship Architecture & Multi-DB Showcase -->
+	<section class="section" id="arquitectura">
+		<div class="container">
+			<div class="section-head" data-reveal>
+				<span class="section-eyebrow">{arch.eyebrow}</span>
+				<h2>{arch.title}</h2>
+				<p>{arch.subtitle}</p>
+			</div>
+
+			<div class="arch-shell" data-reveal id="arch-shell">
+				<div class="arch-tabs" role="tablist" aria-label={arch.eyebrow}>
+					{
+						arch.tabs.map((tab, i) => (
+							<button
+								type="button"
+								role="tab"
+								class:list={['arch-tab', { 'is-active': i === 0 }]}
+								aria-selected={i === 0 ? 'true' : 'false'}
+								data-arch-tab={tab.id}
+							>
+								{tab.label}
+							</button>
+						))
+					}
+				</div>
+
+				<!-- Panel 1: Multi-DB -->
+				<div class="arch-panel is-active" role="tabpanel" data-arch-panel="multidb">
+					<div class="arch-split">
+						<div class="arch-copy">
+							<h3>{arch.multidb.title}</h3>
+							<p>{arch.multidb.description}</p>
+							<ul class="arch-list">
+								{arch.multidb.points.map((pt) => <li>{pt}</li>)}
+							</ul>
+						</div>
+						<div class="arch-demo" id="db-switcher">
+							<div class="db-toggle" role="group" aria-label="Database engine">
+								<button type="button" class="db-btn is-active" data-db-engine="postgres">
+									<span class="db-dot is-pg"></span>
+									{arch.multidb.engines.postgres.label}
+									<em>{arch.multidb.engines.postgres.badge}</em>
+								</button>
+								<button type="button" class="db-btn" data-db-engine="mssql">
+									<span class="db-dot is-mssql"></span>
+									{arch.multidb.engines.mssql.label}
+									<em>{arch.multidb.engines.mssql.badge}</em>
+								</button>
+							</div>
+
+							<div class="db-card is-active" data-db-panel="postgres">
+								<div class="db-meta">
+									<span>{arch.multidb.engines.postgres.driver}</span>
+									<code>{arch.multidb.engines.postgres.monitor}</code>
+								</div>
+								<pre class="arch-code"><code>{arch.multidb.engines.postgres.env}</code></pre>
+							</div>
+
+							<div class="db-card" data-db-panel="mssql">
+								<div class="db-meta">
+									<span>{arch.multidb.engines.mssql.driver}</span>
+									<code>{arch.multidb.engines.mssql.monitor}</code>
+								</div>
+								<pre class="arch-code"><code>{arch.multidb.engines.mssql.env}</code></pre>
+							</div>
+						</div>
+					</div>
+				</div>
+
+				<!-- Panel 2: Redis Scaling -->
+				<div class="arch-panel" role="tabpanel" data-arch-panel="scaling">
+					<div class="arch-split">
+						<div class="arch-copy">
+							<h3>{arch.scaling.title}</h3>
+							<p>{arch.scaling.description}</p>
+							<ul class="arch-list">
+								{arch.scaling.points.map((pt) => <li>{pt}</li>)}
+							</ul>
+						</div>
+						<div class="arch-demo">
+							<div class="topo-diagram" aria-hidden="true">
+								<div class="topo-node is-edge">{arch.scaling.nodes.ingress}</div>
+								<div class="topo-arrow">↓</div>
+								<div class="topo-row">
+									<span class="topo-node is-accent">Backend #1</span>
+									<span class="topo-node is-accent">Backend #2</span>
+									<span class="topo-node is-accent">Backend #3</span>
+								</div>
+								<div class="topo-arrow">↕</div>
+								<div class="topo-row topo-row--2">
+									<span class="topo-node is-energy">{arch.scaling.nodes.redis}</span>
+									<span class="topo-node">{arch.scaling.nodes.db}</span>
+								</div>
+							</div>
+							<pre class="arch-code"><code>{arch.scaling.env}</code></pre>
+						</div>
+					</div>
+				</div>
+
+				<!-- Panel 3: Storage & ClamAV -->
+				<div class="arch-panel" role="tabpanel" data-arch-panel="storage">
+					<div class="arch-split">
+						<div class="arch-copy">
+							<h3>{arch.storage.title}</h3>
+							<p>{arch.storage.description}</p>
+							<ul class="arch-list">
+								{arch.storage.points.map((pt) => <li>{pt}</li>)}
+							</ul>
+						</div>
+						<div class="arch-demo arch-cards-col">
+							{
+								arch.storage.cards.map((c) => (
+									<div class="mini-info-card">
+										<div class="mini-info-head">
+											<b>{c.title}</b>
+											<code>{c.detail}</code>
+										</div>
+										<p>{c.desc}</p>
+									</div>
+								))
+							}
+						</div>
+					</div>
+				</div>
+
+				<!-- Panel 4: SFU & Identity Profiles -->
+				<div class="arch-panel" role="tabpanel" data-arch-panel="profiles">
+					<div class="arch-split">
+						<div class="arch-copy">
+							<h3>{arch.profiles.title}</h3>
+							<p>{arch.profiles.description}</p>
+							<ul class="arch-list">
+								{arch.profiles.points.map((pt) => <li>{pt}</li>)}
+							</ul>
+						</div>
+						<div class="arch-demo">
+							<div class="profiles-list">
+								{
+									arch.profiles.profilesList.map((pr) => (
+										<div class="profile-row">
+											<code>{pr.name}</code>
+											<span>{pr.desc}</span>
+										</div>
+									))
+								}
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- Platforms -->
 	<section class="section" id="plataformas">
 		<div class="container">
 			<div class="section-head" data-reveal>
@@ -290,31 +657,34 @@ const installCopied = t.install.copied;
 			<div class="platforms">
 				{
 					platforms.map((p, i) => (
-						<article class="platform" data-reveal style={`--reveal-delay: ${i * 100}ms`}>
-							<div class="p-icon">
-								{p.icon === 'web' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-										<circle cx="12" cy="12" r="10" />
-										<path d="M2 12h20" />
-										<path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-									</svg>
-								)}
-								{p.icon === 'desktop' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-										<rect x="2" y="3" width="20" height="14" rx="2" />
-										<path d="M8 21h8M12 17v4" />
-									</svg>
-								)}
-								{p.icon === 'mobile' && (
-									<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-										<rect x="5" y="2" width="14" height="20" rx="3" />
-										<path d="M12 18h.01" />
-									</svg>
-								)}
+						<article class="platform" data-reveal style={`--reveal-delay: ${i * 90}ms`}>
+							<div class="platform-head">
+								<div class="p-icon">
+									{p.icon === 'web' && (
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+											<circle cx="12" cy="12" r="10" />
+											<path d="M2 12h20" />
+											<path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+										</svg>
+									)}
+									{p.icon === 'desktop' && (
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+											<rect x="2" y="3" width="20" height="14" rx="2" />
+											<path d="M8 21h8M12 17v4" />
+										</svg>
+									)}
+									{p.icon === 'mobile' && (
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+											<rect x="5" y="2" width="14" height="20" rx="3" />
+											<path d="M12 18h.01" />
+										</svg>
+									)}
+								</div>
+								<span class={`status ${p.ok ? 'ok' : 'plan'}`}>{p.status}</span>
 							</div>
 							<h3>{p.name}</h3>
 							<div class="tech">{p.tech}</div>
-							<span class={`status ${p.ok ? 'ok' : 'plan'}`}>{p.status}</span>
+							<p class="platform-desc">{p.desc}</p>
 						</article>
 					))
 				}
@@ -322,6 +692,7 @@ const installCopied = t.install.copied;
 		</div>
 	</section>
 
+	<!-- Tech Stack -->
 	<section class="section" id="stack">
 		<div class="container">
 			<div class="section-head" data-reveal>
@@ -332,11 +703,27 @@ const installCopied = t.install.copied;
 			<div class="stack-groups">
 				{
 					stack.map((s, i) => (
-						<div class="stack-group" data-reveal style={`--reveal-delay: ${i * 90}ms`}>
-							<h4>{s.group}</h4>
+						<div class="stack-group" data-reveal style={`--reveal-delay: ${i * 80}ms`}>
+							<h4>
+								<span class="stack-cat-icon" aria-hidden="true">
+									{s.icon === 'layout' && (
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+									)}
+									{s.icon === 'server' && (
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/></svg>
+									)}
+									{s.icon === 'database' && (
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>
+									)}
+									{s.icon === 'box' && (
+										<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+									)}
+								</span>
+								<span>{s.group}</span>
+							</h4>
 							<div class="tags">
 								{s.tags.map((tag) => (
-									<span class="tag">{tag}</span>
+									<span class:list={['tag', { 'is-core': 'core' in tag && tag.core }]}>{tag.name}</span>
 								))}
 							</div>
 						</div>
@@ -356,6 +743,7 @@ const installCopied = t.install.copied;
 		</div>
 	</section>
 
+	<!-- Interactive Quick-Start Terminal -->
 	<section class="section" id="instalacion">
 		<div class="container">
 			<div class="section-head" data-reveal>
@@ -363,50 +751,129 @@ const installCopied = t.install.copied;
 				<h2>{t.install.title}</h2>
 				<p>{t.install.subtitle}</p>
 			</div>
-			<div class="terminal">
+			<div class="terminal" id="install-terminal">
 				<div class="terminal-bar">
-					<i></i><i></i><i></i>
-					<span>~/EchoChat</span>
-					<button class="copy-btn" id="copy-install" data-cmd={installCmd}>
-						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+					<div class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+					<div class="terminal-tabs" role="tablist">
+						{
+							installTabs.map((tab, i) => (
+								<button
+									type="button"
+									role="tab"
+									class:list={['term-tab', { 'is-active': i === 0 }]}
+									aria-selected={i === 0 ? 'true' : 'false'}
+									data-term-tab={tab.id}
+									data-cmd={tab.cmd}
+								>
+									{tab.label}
+								</button>
+							))
+						}
+					</div>
+					<button class="copy-btn" id="copy-install" data-cmd={installTabs[0].cmd}>
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 							<rect x="9" y="9" width="13" height="13" rx="2" />
 							<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
 						</svg>
 						<span>{t.install.copy}</span>
 					</button>
 				</div>
-				<div class="terminal-body">
-					<div class="tline cmd" style="--tl-delay: 0ms"><span class="p">$</span>git clone https://github.com/FrancoCostanzo/EchoChat.git</div>
-					<div class="tline cmd" style="--tl-delay: 250ms"><span class="p">$</span>cd EchoChat && cp .env.example .env</div>
-					<div class="tline cmd" style="--tl-delay: 500ms"><span class="p">$</span>docker compose up -d</div>
-					<div class="tline dim" style="--tl-delay: 750ms">[+] Running 4/4</div>
-					<div class="tline ok" style="--tl-delay: 900ms">  ✔ Container echochat-postgres   Started</div>
-					<div class="tline ok" style="--tl-delay: 1050ms">  ✔ Container echochat-minio      Started</div>
-					<div class="tline ok" style="--tl-delay: 1200ms">  ✔ Container echochat-backend    Started</div>
-					<div class="tline ok" style="--tl-delay: 1350ms">  ✔ Container echochat-frontend   Started</div>
-					<div class="tline dim" style="--tl-delay: 1600ms">{t.install.ready}<span class="cursor"></span></div>
-				</div>
+				{
+					installTabs.map((tab, idx) => (
+						<div class:list={['terminal-body', { 'is-active': idx === 0 }]} data-term-panel={tab.id}>
+							{tab.lines.map((line, lineIdx) => (
+								<div class={`tline ${line.type}`} style={`--tl-delay: ${lineIdx * 130}ms`}>
+									{line.type === 'cmd' && <span class="p">$</span>}
+									{line.text}
+								</div>
+							))}
+							<div class="tline dim" style={`--tl-delay: ${tab.lines.length * 130 + 120}ms`}>
+								{tab.ready}<span class="cursor"></span>
+							</div>
+						</div>
+					))
+				}
 			</div>
 		</div>
 	</section>
 
-	<section class="section">
+	<!-- Open Source CTA + Ko-fi Support -->
+	<section class="section" id="apoyar">
 		<div class="container">
-			<div class="cta" data-reveal>
-				<h2>{t.cta.title}</h2>
-				<p>{t.cta.subtitle}</p>
-				<div class="hero-actions">
-					<a class="btn btn-primary" href={installHref} data-astro-prefetch="viewport">
-						{t.cta.start}
-						<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
-					</a>
-					<a class="btn btn-ghost" href={faqHref}>{t.cta.viewFaq}</a>
+			<div class="support-grid" data-reveal>
+				<div class="support-card support-card--cta">
+					<span class="support-eyebrow">{t.support.ctaEyebrow}</span>
+					<h2>{t.support.ctaTitle}</h2>
+					<p>{t.support.ctaSubtitle}</p>
+					<div class="hero-actions">
+						<a class="btn btn-primary" href={installHref} data-astro-prefetch="viewport">
+							{t.support.start}
+							<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+						</a>
+						<a class="btn btn-ghost" href={faqHref}>{t.support.viewFaq}</a>
+						<a class="btn btn-ghost" href={REPO_URL} target="_blank" rel="noopener noreferrer">{t.support.viewGithub}</a>
+					</div>
+				</div>
+
+				<div class="support-card support-card--kofi">
+					<div class="kofi-head">
+						<span class="kofi-icon-wrap" aria-hidden="true">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+								<path class="kofi-steam" d="M7 4c0-1 .8-1.5.8-2.5M11 4c0-1 .8-1.5.8-2.5" />
+								<path d="M17 8h1.5a3.5 3.5 0 1 1 0 7H17" />
+								<path d="M3 8h14v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+								<path d="M8.7 12.1c.7-.9 2-.7 2.3.4.3-1.1 1.6-1.3 2.3-.4.6.8.4 2-.5 2.7L11 16.3l-1.8-1.5c-.9-.7-1.1-1.9-.5-2.7Z" fill="currentColor" stroke="none" />
+							</svg>
+						</span>
+						<span class="support-eyebrow support-eyebrow--kofi">{t.support.kofiEyebrow}</span>
+					</div>
+					<h3>{t.support.kofiTitle}</h3>
+					<p>{t.support.kofiSubtitle}</p>
+					<div class="kofi-actions">
+						<a class="btn btn-kofi" href={KOFI_URL} target="_blank" rel="noopener noreferrer">
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+								<path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+								<path d="M8.8 12.2c.7-.9 2-.7 2.2.4.2-1.1 1.5-1.3 2.2-.4.6.8.4 2-.5 2.7L11 16.3l-1.7-1.4c-.9-.7-1.1-1.9-.5-2.7Z" fill="currentColor" stroke="none" />
+							</svg>
+							{t.support.kofiCta}
+							<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17L17 7M7 7h10v10"/></svg>
+						</a>
+						<span class="kofi-handle">{t.support.kofiHandle}</span>
+					</div>
 				</div>
 			</div>
 		</div>
 	</section>
 
 	<script is:inline define:vars={{ chatScript, typingTemplate, typingName, contactAvatar, installCopy, installCopied }}>
+		// 1. Mockup interactivo del Hero (cambiar entre Directo, Grupo dev y Canal)
+		(() => {
+			const root = document.getElementById('hero-mockup');
+			if (!root) return;
+			const triggers = root.querySelectorAll('[data-mock-tab]');
+			const panels = root.querySelectorAll('[data-mock-panel]');
+
+			const selectView = (id) => {
+				root.dataset.activeView = id;
+				triggers.forEach((btn) => {
+					const active = btn.dataset.mockTab === id;
+					btn.classList.toggle('is-active', active);
+					if (btn.hasAttribute('aria-pressed')) {
+						btn.setAttribute('aria-pressed', String(active));
+					}
+				});
+				panels.forEach((panel) => {
+					panel.classList.toggle('is-active', panel.dataset.mockPanel === id);
+				});
+			};
+
+			triggers.forEach((btn) => {
+				btn.addEventListener('click', () => selectView(btn.dataset.mockTab));
+			});
+		})();
+
+		// 2. Mensajes animados en vivo dentro del chat directo del mockup
 		(() => {
 			const body = document.getElementById('mock-body');
 			const typing = document.getElementById('mock-typing');
@@ -437,11 +904,12 @@ const installCopied = t.install.copied;
 						`<div class="bubble">${m.text}</div></div>`;
 				}
 				body.appendChild(el);
-				while (body.children.length > 9) body.removeChild(body.firstElementChild);
+				while (body.children.length > 8) body.removeChild(body.firstElementChild);
 			};
 
 			const cycle = () => {
-				const m = script[i % script.length];
+				if (i >= script.length) return;
+				const m = script[i];
 				i++;
 				if (m.who !== 'me') {
 					typingNameEl.textContent = typingTemplate.replace('{name}', typingName);
@@ -450,15 +918,50 @@ const installCopied = t.install.copied;
 				setTimeout(() => {
 					typing.classList.remove('is-on');
 					addMsg(m);
-					setTimeout(cycle, 2600 + Math.random() * 1200);
-				}, m.who === 'me' ? 400 : 1900);
+					if (i < script.length) {
+						setTimeout(cycle, 2600 + Math.random() * 900);
+					}
+				}, m.who === 'me' ? 450 : 1850);
 			};
-			setTimeout(cycle, 2600);
+			setTimeout(cycle, 2200);
 		})();
 
+		// 3. Tabs de la sección Arquitectura & Multi-DB + Switcher Postgres / SQL Server
 		(() => {
-			// Contadores animados de la sección stack: cuentan desde 0 al
-			// entrar en viewport, conservando sufijos como "+".
+			const shell = document.getElementById('arch-shell');
+			if (!shell) return;
+
+			const tabs = shell.querySelectorAll('[data-arch-tab]');
+			const panels = shell.querySelectorAll('[data-arch-panel]');
+			tabs.forEach((tab) => {
+				tab.addEventListener('click', () => {
+					const id = tab.dataset.archTab;
+					tabs.forEach((t) => {
+						const active = t.dataset.archTab === id;
+						t.classList.toggle('is-active', active);
+						t.setAttribute('aria-selected', String(active));
+					});
+					panels.forEach((p) => {
+						p.classList.toggle('is-active', p.dataset.archPanel === id);
+					});
+				});
+			});
+
+			const dbRoot = document.getElementById('db-switcher');
+			if (!dbRoot) return;
+			const dbBtns = dbRoot.querySelectorAll('[data-db-engine]');
+			const dbCards = dbRoot.querySelectorAll('[data-db-panel]');
+			dbBtns.forEach((btn) => {
+				btn.addEventListener('click', () => {
+					const engine = btn.dataset.dbEngine;
+					dbBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.dbEngine === engine));
+					dbCards.forEach((c) => c.classList.toggle('is-active', c.dataset.dbPanel === engine));
+				});
+			});
+		})();
+
+		// 4. Contadores animados de la sección stack
+		(() => {
 			const wrap = document.getElementById('numbers');
 			if (!wrap) return;
 			if (
@@ -473,7 +976,7 @@ const installCopied = t.install.copied;
 				if (!match) return;
 				const target = parseInt(match[1], 10);
 				const suffix = match[2];
-				const dur = 1200;
+				const dur = 1100;
 				const t0 = performance.now();
 				const tick = (now) => {
 					const p = Math.min((now - t0) / dur, 1);
@@ -497,17 +1000,37 @@ const installCopied = t.install.copied;
 			io.observe(wrap);
 		})();
 
+		// 5. Terminal de instalación con tabs y botón copiar dinámico
 		(() => {
-			const btn = document.getElementById('copy-install');
-			if (!btn) return;
-			btn.addEventListener('click', async () => {
+			const term = document.getElementById('install-terminal');
+			const copyBtn = document.getElementById('copy-install');
+			if (!term || !copyBtn) return;
+
+			const tabs = term.querySelectorAll('[data-term-tab]');
+			const panels = term.querySelectorAll('[data-term-panel]');
+			tabs.forEach((tab) => {
+				tab.addEventListener('click', () => {
+					const id = tab.dataset.termTab;
+					tabs.forEach((t) => {
+						const active = t.dataset.termTab === id;
+						t.classList.toggle('is-active', active);
+						t.setAttribute('aria-selected', String(active));
+					});
+					panels.forEach((p) => {
+						p.classList.toggle('is-active', p.dataset.termPanel === id);
+					});
+					if (tab.dataset.cmd) copyBtn.dataset.cmd = tab.dataset.cmd;
+				});
+			});
+
+			copyBtn.addEventListener('click', async () => {
 				try {
-					await navigator.clipboard.writeText(btn.dataset.cmd);
-					btn.classList.add('is-copied');
-					btn.querySelector('span').textContent = installCopied;
+					await navigator.clipboard.writeText(copyBtn.dataset.cmd || '');
+					copyBtn.classList.add('is-copied');
+					copyBtn.querySelector('span').textContent = installCopied;
 					setTimeout(() => {
-						btn.classList.remove('is-copied');
-						btn.querySelector('span').textContent = installCopy;
+						copyBtn.classList.remove('is-copied');
+						copyBtn.querySelector('span').textContent = installCopy;
 					}, 1400);
 				} catch (e) {}
 			});
