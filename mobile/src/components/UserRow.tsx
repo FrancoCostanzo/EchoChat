@@ -9,13 +9,15 @@ interface Props {
   subtitle?: string | null;
   avatarUrl?: string | null;
   presence?: string | null;
+  /** Tipo de conversación, cuando la fila es un chat (ver ConversationAvatar). */
+  kind?: string | null;
   /** Modo selección (crear grupo): muestra el check a la derecha. */
   selected?: boolean;
   right?: ReactNode;
   onPress?: () => void;
 }
 
-function UserRow({ name, subtitle, avatarUrl, presence, selected, right, onPress }: Props): JSX.Element {
+function UserRow({ name, subtitle, avatarUrl, presence, selected, right, onPress, kind }: Props): JSX.Element {
   const accentForeground = useThemeColor("accent-foreground");
   return (
     <Pressable
@@ -25,7 +27,7 @@ function UserRow({ name, subtitle, avatarUrl, presence, selected, right, onPress
       accessibilityRole={onPress ? "button" : undefined}
       accessibilityState={selected !== undefined ? { selected } : undefined}
     >
-      <ConversationAvatar name={name} url={avatarUrl ?? null} presence={presence} />
+      <ConversationAvatar name={name} url={avatarUrl ?? null} presence={presence} kind={kind} />
       <View className="flex-1">
         <Typography weight="semibold" className="text-foreground" truncate>
           {name}

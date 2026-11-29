@@ -35,15 +35,14 @@
     "search": "Search chats",
     "clearSearch": "Clear search",
     "noResults": "No chats match.",
-    "filterAll": "All",
-    "filterUnread": "Unread",
-    "filterGroups": "Groups",
-    "filterChannels": "Channels",
     "pin": "Pin chat",
     "unpin": "Unpin chat",
     "mute": "Mute",
     "unmute": "Unmute",
-    "newChat": "New chat"
+    "newChat": "New chat",
+    "sectionDirect": "Direct messages",
+    "sectionGroups": "Groups",
+    "sectionChannels": "Channels"
   },
   "chat": {
     "placeholder": "Type a message",
@@ -72,7 +71,11 @@
     "pinned": "Pinned message",
     "jumpToLatest": "Jump to latest",
     "failedTapRetry": "Not sent. Tap the message to retry.",
-    "actionError": "Couldn't complete the action. Tap to dismiss."
+    "actionError": "Couldn't complete the action. Tap to dismiss.",
+    "forward": "Forward",
+    "forwarded": "Forwarded",
+    "imageUnavailable": "Image unavailable",
+    "react": "React"
   },
   "messageTypes": {
     "media": "📎 Attachment",
@@ -196,5 +199,45 @@
     "tooMany": "You can attach up to {{count}} files per message.",
     "cameraDenied": "No permission to use the camera. Enable it in your phone settings.",
     "pickError": "Couldn't open the file."
+  },
+  "forward": {
+    "title": "Forward to…",
+    "send_one": "Forward to {{count}} chat",
+    "send_other": "Forward to {{count}} chats",
+    "error": "Couldn't forward the message."
+  },
+  "poll": {
+    "single": "Single choice",
+    "multiple": "Multiple choice",
+    "anonymous": "Anonymous",
+    "closed": "Closed",
+    "votes_one": "{{count}} vote",
+    "votes_other": "{{count}} votes"
+  },
+  "location": {
+    "open": "Open in map"
+  },
+  "contactShare": {
+    "unknown": "Contact",
+    "message": "Send message"
+  },
+  "code": {
+    "copied": "Copied"
+  },
+  "profile": {
+    "title": "My profile",
+    "edit": "Edit profile",
+    "changePhoto": "Change photo",
+    "displayName": "Name",
+    "status": "Status message",
+    "statusPlaceholder": "E.g. In a meeting until 3pm",
+    "jobTitle": "Job title",
+    "department": "Department",
+    "extension": "Extension",
+    "save": "Save",
+    "nameRequired": "Name can't be empty.",
+    "saveError": "Couldn't save your changes.",
+    "photoError": "Couldn't change the photo.",
+    "photoOnlyImages": "Pick an image, not a video."
   }
 }

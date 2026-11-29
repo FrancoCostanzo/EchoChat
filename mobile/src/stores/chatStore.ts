@@ -3,8 +3,9 @@ import { AppState } from "react-native";
 import { create } from "zustand";
 import type { ConversationResponse, CreateConversationRequest, MemberResponse } from "@shared/types/conversation";
 import type { MessageReaction, MessageResponse } from "@shared/types/message";
+import type { PollResponse } from "@shared/types/poll";
 import type { UploadFile } from "@/lib/api";
-import { conversationsApi, messagesApi, storageApi } from "@/lib/endpoints";
+import { conversationsApi, messagesApi, pollsApi, storageApi } from "@/lib/endpoints";
 import { detectBodyFormat } from "@/lib/markdown";
 import { setActiveConversationForPush } from "@/lib/push";
 import { getSocket } from "@/lib/socket";
@@ -72,6 +73,10 @@ interface ChatState {
   editMessage: (message: ChatMessage, body: string) => Promise<void>;
   deleteMessage: (message: ChatMessage) => Promise<void>;
   toggleReaction: (message: ChatMessage, emoji: string) => Promise<void>;
+  /** Votar (o cambiar el voto) en una encuesta; `[]` retira el voto. */
+  votePoll: (message: ChatMessage, optionIds: string[]) => Promise<void>;
+  /** Reenvía un mensaje a otras conversaciones (endpoint /messages/:id/forward). */
+  forwardMessage: (message: ChatMessage, conversationIds: string[]) => Promise<void>;
   emitTyping: (conversationId: string, isTyping: boolean) => void;
   setDraft: (conversationId: string, text: string) => void;
   /** Crea (o reutiliza, el backend no duplica directos) una conversación y la suma a la lista. */
@@ -376,6 +381,18 @@ export const useChatStore = create<ChatState>()((set, get) => {
       set((s) => ({ messages: patchMessage(s.messages, message.conversation_id, message.id, { reactions: data }) }));
     },
 
+    votePoll: async (message, optionIds) => {
+      const pollId = message.poll?.id;
+      if (!pollId) return;
+      const { data } = optionIds.length ? await pollsApi.vote(pollId, optionIds) : await pollsApi.retract(pollId);
+      set((s) => ({ messages: patchMessage(s.messages, message.conversation_id, message.id, { poll: data }) }));
+    },
+
+    forwardMessage: async (message, conversationIds) => {
+      await messagesApi.forward(message.id, conversationIds);
+      // Los mensajes reenviados llegan por socket (message:new) a cada chat.
+    },
+
     emitTyping: (conversationId, isTyping) => {
       getSocket()?.emit(isTyping ? "typing:start" : "typing:stop", { conversationId });
     },
@@ -492,6 +509,31 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const onPatch = (patch: { id: string; conversation_id?: string } & Partial<ChatMessage>) =>
         set((s) => ({ messages: patchMessage(s.messages, patch.conversation_id, patch.id, patch) }));
 
+      // El servidor manda los totales; lo que votó este usuario se conserva del estado local
+      // (igual que la web, applyPollUpdate con preserveVotes).
+      const onPollUpdate = ({ messageId, poll }: { messageId: string; poll: PollResponse }) =>
+        set((s) => {
+          let current: PollResponse | null | undefined;
+          for (const list of Object.values(s.messages)) {
+            const found = list.find((m) => m.id === messageId);
+            if (found) {
+              current = found.poll;
+              break;
+            }
+          }
+          const merged: PollResponse = current
+            ? {
+                ...poll,
+                has_voted: current.has_voted,
+                options: poll.options.map((o) => ({
+                  ...o,
+                  voted: current?.options.find((c) => c.id === o.id)?.voted ?? false,
+                })),
+              }
+            : poll;
+          return { messages: patchMessage(s.messages, undefined, messageId, { poll: merged }) };
+        });
+
       const onReaction = ({ messageId, reactions }: { messageId: string; reactions: MessageReaction[] }) =>
         set((s) => ({ messages: patchMessage(s.messages, undefined, messageId, { reactions }) }));
 
@@ -552,6 +594,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       socket.on("message:edited", onPatch);
       socket.on("message:deleted", onPatch);
       socket.on("message:reaction", onReaction);
+      socket.on("poll:update", onPollUpdate);
       socket.on("message:receipt", onReceipt);
       socket.on("messages:read", onReadBatch);
       socket.on("typing:start", onTypingStart);
@@ -567,6 +610,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         socket.off("message:edited", onPatch);
         socket.off("message:deleted", onPatch);
         socket.off("message:reaction", onReaction);
+        socket.off("poll:update", onPollUpdate);
         socket.off("message:receipt", onReceipt);
         socket.off("messages:read", onReadBatch);
         socket.off("typing:start", onTypingStart);

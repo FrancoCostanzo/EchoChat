@@ -21,25 +21,45 @@ import { useUniwind } from "uniwind";
 const PALETTES = {
   dark: {
     base: ["#0B0D14", "#10112A", "#0B0D14"] as const,
-    glowTop: ["rgba(124,92,255,0.22)", "rgba(124,92,255,0.06)", "rgba(124,92,255,0)"] as const,
+    glowTop: ["rgba(90,100,234,0.22)", "rgba(90,100,234,0.06)", "rgba(90,100,234,0)"] as const,
     glowBottom: ["rgba(61,220,151,0)", "rgba(61,220,151,0.04)", "rgba(61,220,151,0.08)"] as const,
   },
   light: {
     base: ["#F6F5F1", "#F1EEF9", "#F6F5F1"] as const,
-    glowTop: ["rgba(102,68,232,0.12)", "rgba(102,68,232,0.03)", "rgba(102,68,232,0)"] as const,
+    glowTop: ["rgba(90,100,234,0.12)", "rgba(90,100,234,0.03)", "rgba(90,100,234,0)"] as const,
     glowBottom: ["rgba(15,169,104,0)", "rgba(15,169,104,0.03)", "rgba(15,169,104,0.06)"] as const,
+  },
+};
+
+/**
+ * Fondo del área de chat, igual que `.echo-chat-bg` de la web: base ink-700
+ * (o blanco en claro) con glows del acento arriba y abajo a la derecha.
+ */
+const CHAT_PALETTES = {
+  dark: {
+    base: ["#282A36", "#282A36"] as const,
+    glowTop: ["rgba(90,100,234,0.16)", "rgba(90,100,234,0.04)", "rgba(90,100,234,0)"] as const,
+    glowBottom: ["rgba(90,100,234,0)", "rgba(90,100,234,0.04)", "rgba(90,100,234,0.10)"] as const,
+  },
+  light: {
+    base: ["#FFFFFF", "#FFFFFF"] as const,
+    glowTop: ["rgba(90,100,234,0.10)", "rgba(90,100,234,0.03)", "rgba(90,100,234,0)"] as const,
+    glowBottom: ["rgba(90,100,234,0)", "rgba(90,100,234,0.03)", "rgba(90,100,234,0.07)"] as const,
   },
 };
 
 interface Props {
   children?: ReactNode;
   className?: string;
+  /** `chat`: el fondo del área de conversación de la web (ink-700). */
+  variant?: "canvas" | "chat";
 }
 
-export default function CanvasBackground({ children, className = "" }: Props): JSX.Element {
+export default function CanvasBackground({ children, className = "", variant = "canvas" }: Props): JSX.Element {
   const { theme } = useUniwind();
   const reducedMotion = useReducedMotion();
-  const palette = theme === "light" ? PALETTES.light : PALETTES.dark;
+  const palettes = variant === "chat" ? CHAT_PALETTES : PALETTES;
+  const palette = theme === "light" ? palettes.light : palettes.dark;
   const breath = useSharedValue(0);
 
   useEffect(() => {

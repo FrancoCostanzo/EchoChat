@@ -6,6 +6,7 @@ import type {
   ConversationResponse, CreateConversationRequest, MemberResponse, UpdateMemberRequest,
 } from "@shared/types/conversation";
 import type { ChannelResponse } from "@shared/types/channel";
+import type { PollResponse } from "@shared/types/poll";
 import type { RelationshipEntry } from "@shared/types/relationship";
 import type {
   MessageResponse, MessageReaction, SendMessageRequest, UpdateMessageRequest, PaginationRequest,
@@ -27,6 +28,8 @@ export const usersApi = {
   updatePresence: (presence: string) => api.put<ApiEnvelope<UserResponse>>("/users/me/presence", { presence }),
   updateProfile: (data: UpdateProfileRequest) => api.put<ApiEnvelope<UserResponse>>("/users/me", data),
   search: (q: string, limit = 30) => api.get<ApiEnvelope<UserResponse[]>>("/users/search", { q, limit }),
+  getById: (id: string) => api.get<ApiEnvelope<UserResponse>>(`/users/${id}`),
+  uploadAvatar: (file: UploadFile) => api.upload<ApiEnvelope<UserResponse>>("/users/me/avatar", file, {}),
 };
 
 export const relationshipsApi = {
@@ -70,6 +73,14 @@ export const messagesApi = {
   getByConversation: (convId: string, params?: PaginationRequest) =>
     api.get<ApiEnvelope<MessageResponse[]>>(`/messages/conversation/${convId}`, { ...params }),
   getPinned: (convId: string) => api.get<ApiEnvelope<MessageResponse | null>>(`/messages/conversation/${convId}/pinned`),
+  forward: (id: string, conversationIds: string[]) =>
+    api.post<ApiEnvelope<MessageResponse[]>>(`/messages/${id}/forward`, { conversation_ids: conversationIds }),
+};
+
+export const pollsApi = {
+  vote: (pollId: string, optionIds: string[]) =>
+    api.post<ApiEnvelope<PollResponse>>(`/polls/${pollId}/vote`, { option_ids: optionIds }),
+  retract: (pollId: string) => api.delete<ApiEnvelope<PollResponse>>(`/polls/${pollId}/vote`),
 };
 
 /** Comprueba que la URL sea un servidor EchoChat sin necesitar sesión. */

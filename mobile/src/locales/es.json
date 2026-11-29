@@ -35,15 +35,14 @@
     "search": "Buscar chats",
     "clearSearch": "Borrar búsqueda",
     "noResults": "No hay chats que coincidan.",
-    "filterAll": "Todos",
-    "filterUnread": "No leídos",
-    "filterGroups": "Grupos",
-    "filterChannels": "Canales",
     "pin": "Fijar chat",
     "unpin": "Desfijar chat",
     "mute": "Silenciar",
     "unmute": "Activar notificaciones",
-    "newChat": "Nuevo chat"
+    "newChat": "Nuevo chat",
+    "sectionDirect": "Mensajes directos",
+    "sectionGroups": "Grupos",
+    "sectionChannels": "Canales"
   },
   "chat": {
     "placeholder": "Escribí un mensaje",
@@ -72,7 +71,11 @@
     "pinned": "Mensaje fijado",
     "jumpToLatest": "Ir al último mensaje",
     "failedTapRetry": "No se envió. Tocá el mensaje para reintentar.",
-    "actionError": "No se pudo completar la acción. Tocá para cerrar."
+    "actionError": "No se pudo completar la acción. Tocá para cerrar.",
+    "forward": "Reenviar",
+    "forwarded": "Reenviado",
+    "imageUnavailable": "Imagen no disponible",
+    "react": "Reaccionar"
   },
   "messageTypes": {
     "media": "📎 Archivo adjunto",
@@ -196,5 +199,45 @@
     "tooMany": "Podés adjuntar hasta {{count}} archivos por mensaje.",
     "cameraDenied": "Sin permiso para usar la cámara. Activalo en los ajustes del teléfono.",
     "pickError": "No se pudo abrir el archivo."
+  },
+  "forward": {
+    "title": "Reenviar a…",
+    "send_one": "Reenviar a {{count}} chat",
+    "send_other": "Reenviar a {{count}} chats",
+    "error": "No se pudo reenviar el mensaje."
+  },
+  "poll": {
+    "single": "Una opción",
+    "multiple": "Varias opciones",
+    "anonymous": "Anónima",
+    "closed": "Cerrada",
+    "votes_one": "{{count}} voto",
+    "votes_other": "{{count}} votos"
+  },
+  "location": {
+    "open": "Abrir en el mapa"
+  },
+  "contactShare": {
+    "unknown": "Contacto",
+    "message": "Enviar mensaje"
+  },
+  "code": {
+    "copied": "Copiado"
+  },
+  "profile": {
+    "title": "Mi perfil",
+    "edit": "Editar perfil",
+    "changePhoto": "Cambiar foto",
+    "displayName": "Nombre",
+    "status": "Mensaje de estado",
+    "statusPlaceholder": "Ej: En reunión hasta las 15",
+    "jobTitle": "Puesto",
+    "department": "Área",
+    "extension": "Interno",
+    "save": "Guardar",
+    "nameRequired": "El nombre no puede quedar vacío.",
+    "saveError": "No se pudieron guardar los cambios.",
+    "photoError": "No se pudo cambiar la foto.",
+    "photoOnlyImages": "Elegí una imagen, no un video."
   }
 }

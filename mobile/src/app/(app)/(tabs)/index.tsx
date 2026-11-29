@@ -1,10 +1,10 @@
 import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
 import { Button, Typography, useThemeColor } from "heroui-native";
-import { Bell, BellOff, Info, LogOut, MessageCircle, Pin, PinOff, SquarePen } from "lucide-react-native";
+import { AtSign, Bell, BellOff, Hash, Info, LogOut, MessageCircle, Pin, PinOff, SquarePen, Users, type LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, RefreshControl, ScrollView, View } from "react-native";
+import { Alert, RefreshControl, View } from "react-native";
 import type { ConversationResponse } from "@shared/types/conversation";
 import ActionSheet, { type SheetAction } from "@/components/ActionSheet";
 import AnimatedPressable from "@/components/AnimatedPressable";
@@ -18,13 +18,23 @@ import { conversationAvatarUrl, conversationName, messageSummary } from "@/lib/c
 import { formatListTime } from "@/lib/dates";
 import { useChatStore } from "@/stores/chatStore";
 
-type Filter = "all" | "unread" | "groups" | "channels";
+/** Filas de la lista: encabezados de sección y conversaciones (como el sidebar de la web). */
+type ListItem =
+  | { kind: "header"; key: string; icon: LucideIcon; label: string; count: number }
+  | { kind: "conversation"; key: string; conversation: ConversationResponse };
 
-function matchesFilter(c: ConversationResponse, filter: Filter): boolean {
-  if (filter === "unread") return c.unread_count > 0;
-  if (filter === "groups") return c.type === "group";
-  if (filter === "channels") return c.type === "channel";
-  return true;
+/** Encabezado de sección igual a `SectionHeader` de ChatLayout.tsx (web). */
+function SectionHeader({ icon: Icon, label, count }: { icon: LucideIcon; label: string; count: number }): JSX.Element {
+  const muted = useThemeColor("muted");
+  return (
+    <View className="flex-row items-center gap-1 px-5 pt-3 pb-1">
+      <Icon size={12} color={muted} />
+      <Typography className="flex-1 text-[11px] font-bold uppercase tracking-wider text-muted" truncate>
+        {label}
+      </Typography>
+      <Typography className="text-[11px] font-semibold text-muted">{count}</Typography>
+    </View>
+  );
 }
 
 export default function ChatsScreen(): JSX.Element {
@@ -41,7 +51,6 @@ export default function ChatsScreen(): JSX.Element {
   const [menuFor, setMenuFor] = useState<ConversationResponse | null>(null);
   const [error, setError] = useState(false);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
 
   const load = useCallback(() => {
     setError(false);
@@ -52,12 +61,24 @@ export default function ChatsScreen(): JSX.Element {
     loadConversations().catch(() => setError(true));
   }, [loadConversations]);
 
-  const visible = useMemo(() => {
+  // Mismas secciones que la web: directos, grupos y canales (en ese orden).
+  const items = useMemo<ListItem[]>(() => {
     const q = query.trim().toLowerCase();
-    return conversations.filter(
-      (c) => matchesFilter(c, filter) && (!q || conversationName(c, t).toLowerCase().includes(q)),
+    const matching = conversations.filter((c) => !q || conversationName(c, t).toLowerCase().includes(q));
+    const sections: { key: string; icon: LucideIcon; label: string; list: ConversationResponse[] }[] = [
+      { key: "direct", icon: AtSign, label: t("chats.sectionDirect"), list: matching.filter((c) => c.type === "direct" || c.type === "bot") },
+      { key: "groups", icon: Users, label: t("chats.sectionGroups"), list: matching.filter((c) => c.type === "group" || c.type === "broadcast") },
+      { key: "channels", icon: Hash, label: t("chats.sectionChannels"), list: matching.filter((c) => c.type === "channel") },
+    ];
+    return sections.flatMap((section) =>
+      section.list.length
+        ? [
+            { kind: "header" as const, key: `h-${section.key}`, icon: section.icon, label: section.label, count: section.list.length },
+            ...section.list.map((conversation) => ({ kind: "conversation" as const, key: conversation.id, conversation })),
+          ]
+        : [],
     );
-  }, [conversations, filter, query, t]);
+  }, [conversations, query, t]);
 
   const open = useCallback((id: string) => router.push(`/chat/${id}`), []);
   const openMenu = useCallback((c: ConversationResponse) => setMenuFor(c), []);
@@ -103,13 +124,6 @@ export default function ChatsScreen(): JSX.Element {
       ]
     : [];
 
-  const filters: { value: Filter; label: string }[] = [
-    { value: "all", label: t("chats.filterAll") },
-    { value: "unread", label: t("chats.filterUnread") },
-    { value: "groups", label: t("chats.filterGroups") },
-    { value: "channels", label: t("chats.filterChannels") },
-  ];
-
   return (
     <View className="flex-1">
       <ScreenHeader
@@ -132,24 +146,6 @@ export default function ChatsScreen(): JSX.Element {
         <View className="px-4">
           <SearchField value={query} onChangeText={setQuery} placeholder={t("chats.search")} />
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="flex-row gap-2 px-4">
-          {filters.map((f) => {
-            const active = f.value === filter;
-            return (
-              <AnimatedPressable
-                key={f.value}
-                scaleTo={0.94}
-                haptic="tap"
-                onPress={() => setFilter(f.value)}
-                className={`min-h-[38px] justify-center rounded-full px-4 py-1.5 border ${active ? "bg-accent border-accent" : "bg-surface border-border"}`}
-              >
-                <Typography type="body-sm" weight="medium" className={active ? "text-accent-foreground" : "text-muted"}>
-                  {f.label}
-                </Typography>
-              </AnimatedPressable>
-            );
-          })}
-        </ScrollView>
       </View>
 
       {loading && conversations.length === 0 ? (
@@ -175,17 +171,22 @@ export default function ChatsScreen(): JSX.Element {
         </View>
       ) : (
         <FlashList
-          data={visible}
-          keyExtractor={(c) => c.id}
-          renderItem={({ item }) => (
-            <ConversationRow
-              conversation={item}
-              typingNames={Object.values(typing[item.id] ?? {})}
-              draft={drafts[item.id]}
-              onPress={open}
-              onLongPress={openMenu}
-            />
-          )}
+          data={items}
+          keyExtractor={(item) => item.key}
+          getItemType={(item) => item.kind}
+          renderItem={({ item }) =>
+            item.kind === "header" ? (
+              <SectionHeader icon={item.icon} label={item.label} count={item.count} />
+            ) : (
+              <ConversationRow
+                conversation={item.conversation}
+                typingNames={Object.values(typing[item.conversation.id] ?? {})}
+                draft={drafts[item.conversation.id]}
+                onPress={open}
+                onLongPress={openMenu}
+              />
+            )
+          }
           refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={accent} colors={[accent]} />}
           contentContainerStyle={{ paddingBottom: tabSpace, paddingTop: 4 }}
           keyboardDismissMode="on-drag"
@@ -193,7 +194,7 @@ export default function ChatsScreen(): JSX.Element {
             <View className="items-center gap-3 px-8 pt-16">
               <MessageCircle size={40} color={muted} />
               <Typography color="muted" align="center">
-                {query || filter !== "all" ? t("chats.noResults") : t("chats.empty")}
+                {query ? t("chats.noResults") : t("chats.empty")}
               </Typography>
             </View>
           }
@@ -208,6 +209,7 @@ export default function ChatsScreen(): JSX.Element {
                 <ConversationAvatar
                   name={conversationName(menuFor, t)}
                   url={conversationAvatarUrl(menuFor)}
+                  kind={menuFor.type}
                   size="lg"
                   presence={menuFor.type === "direct" ? menuFor.member_presence : null}
                 />

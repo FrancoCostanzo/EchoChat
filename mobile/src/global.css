@@ -9,8 +9,9 @@
 
 /*
  * Lienzo Espacial (docs/SPATIAL_CANVAS.md) sobre los tokens de HeroUI Native.
- * Mismos valores que la web (frontend/src/index.css): fondo índigo-negro /
- * papel cálido, violeta sólo como acento y verde menta para presencia y CTAs.
+ * El acento, las burbujas y el fondo del chat usan los valores que la web usa de
+ * verdad (frontend/src/index.css): acento por defecto oklch(0.57 0.20 275) =
+ * #5a64ea, burbujas ink-800 y chat ink-700.
  */
 
 /* Fuentes: Satoshi para UI y mensajes. En React Native cada peso es un archivo,
@@ -33,6 +34,9 @@
   --color-bubble-own: var(--bubble-own);
   --color-bubble-own-foreground: var(--bubble-own-foreground);
   --color-bubble-other: var(--bubble-other);
+  --color-bubble-other-border: var(--bubble-other-border);
+  --color-chat: var(--chat-bg);
+  --color-unread: var(--unread);
   --color-glass: var(--glass);
   --shadow-surface: var(--surface-shadow);
   --shadow-overlay: var(--overlay-shadow);
@@ -60,7 +64,7 @@
       --default: #eceae4;
       --default-foreground: var(--foreground);
 
-      --accent: #6644e8;
+      --accent: #5a64ea;
       --accent-foreground: #ffffff;
 
       --field-background: #ffffff;
@@ -82,13 +86,18 @@
 
       --energy: #0fa968;
       --energy-foreground: #ffffff;
-      --bubble-own: #6644e8;
+      --bubble-own: #5a64ea;
       --bubble-own-foreground: #ffffff;
-      --bubble-other: #ffffff;
+      /* Burbujas y fondo del chat: los mismos valores que la web en claro
+         (frontend/src/index.css: ink-800 #f2f3f5 para la burbuja ajena, ink-700 #fff para el chat). */
+      --bubble-other: #f2f3f5;
+      --bubble-other-border: rgba(26, 27, 30, 0.06);
+      --chat-bg: #ffffff;
+      --unread: #f23f43;
       --glass: rgba(255, 255, 255, 0.82);
 
-      --surface-shadow: 0 6px 24px 0 rgba(102, 68, 232, 0.08), 0 1px 2px 0 rgba(26, 26, 46, 0.06);
-      --overlay-shadow: 0 12px 40px 0 rgba(102, 68, 232, 0.16);
+      --surface-shadow: 0 6px 24px 0 rgba(90, 100, 234, 0.08), 0 1px 2px 0 rgba(26, 26, 46, 0.06);
+      --overlay-shadow: 0 12px 40px 0 rgba(90, 100, 234, 0.16);
       --field-shadow: 0 1px 2px 0 rgba(26, 26, 46, 0.06);
     }
 
@@ -112,7 +121,7 @@
       --default: #222638;
       --default-foreground: var(--foreground);
 
-      --accent: #7c5cff;
+      --accent: #5a64ea;
       --accent-foreground: #ffffff;
 
       --field-background: #1c2033;
@@ -130,17 +139,22 @@
       --border: rgba(237, 237, 244, 0.08);
       --separator: rgba(237, 237, 244, 0.08);
       --focus: var(--accent);
-      --link: #a996ff;
+      --link: #8b93f5;
 
       --energy: #3ddc97;
       --energy-foreground: #0b0d14;
-      --bubble-own: #7c5cff;
+      --bubble-own: #5a64ea;
       --bubble-own-foreground: #ffffff;
-      --bubble-other: #1c2033;
+      /* Igual que la web en oscuro: burbuja ajena ink-800 con un hilo blanco al 8 %,
+         chat sobre ink-700. */
+      --bubble-other: #1d1f2b;
+      --bubble-other-border: rgba(255, 255, 255, 0.08);
+      --chat-bg: #282a36;
+      --unread: #f23f43;
       --glass: rgba(21, 24, 38, 0.8);
 
-      --surface-shadow: 0 8px 32px 0 rgba(124, 92, 255, 0.15);
-      --overlay-shadow: 0 16px 48px 0 rgba(124, 92, 255, 0.22);
+      --surface-shadow: 0 8px 32px 0 rgba(90, 100, 234, 0.15);
+      --overlay-shadow: 0 16px 48px 0 rgba(90, 100, 234, 0.22);
       --field-shadow: 0 0 0 0 rgba(0, 0, 0, 0);
     }
   }

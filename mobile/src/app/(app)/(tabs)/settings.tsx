@@ -1,5 +1,6 @@
+import { router } from "expo-router";
 import { Button, Typography, useThemeColor } from "heroui-native";
-import { Check } from "lucide-react-native";
+import { Check, ChevronRight } from "lucide-react-native";
 import { useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Pressable, ScrollView, View } from "react-native";
@@ -74,24 +75,37 @@ export default function SettingsScreen(): JSX.Element {
     }
   };
 
+  const mutedColor = useThemeColor("muted");
   const name = user?.display_name || user?.username || "";
 
   return (
     <View className="flex-1">
       <ScreenHeader title={t("tabs.settings")} />
       <ScrollView contentContainerClassName="px-4 gap-6" contentContainerStyle={{ paddingBottom: tabSpace }}>
-        <CanvasPanel className="flex-row items-center gap-4 p-4">
-          <ConversationAvatar name={name} url={user?.avatar_url ?? null} size="lg" presence={user?.presence} />
-          <View className="flex-1 gap-0.5">
-            <Typography className="font-display tracking-tight text-xl text-foreground" truncate>
-              {name}
-            </Typography>
-            <Typography type="body-sm" color="muted" truncate>
-              @{user?.username}
-              {user?.job_title ? ` · ${user.job_title}` : ""}
-            </Typography>
-          </View>
-        </CanvasPanel>
+        {/* Pressable común y no AnimatedPressable: un Avatar de HeroUI dentro de un componente
+            de Reanimated rompe al desmontarse ("Failed to find shadow node for a ref"). */}
+        <Pressable
+          onPress={() => {
+            haptics.tap();
+            router.push("/profile");
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t("profile.edit")}
+          className="active:opacity-80"
+        >
+          <CanvasPanel className="flex-row items-center gap-4 p-4">
+            <ConversationAvatar name={name} url={user?.avatar_url ?? null} size="lg" presence={user?.presence} />
+            <View className="flex-1 gap-0.5">
+              <Typography className="font-display tracking-tight text-xl text-foreground" truncate>
+                {name}
+              </Typography>
+              <Typography type="body-sm" color="muted" truncate>
+                {user?.presence_message || `@${user?.username}${user?.job_title ? ` · ${user.job_title}` : ""}`}
+              </Typography>
+            </View>
+            <ChevronRight size={20} color={mutedColor} />
+          </CanvasPanel>
+        </Pressable>
 
         <Section title={t("settings.presence")}>
           <CanvasPanel clip className="py-1">

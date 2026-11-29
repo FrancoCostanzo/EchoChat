@@ -1,3 +1,4 @@
+import { isRunningInExpoGo } from "expo";
 import Constants, { ExecutionEnvironment } from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
@@ -15,6 +16,11 @@ import { api } from "@/lib/api";
  */
 
 let currentToken: string | null = null;
+
+/** ¿Corremos dentro de Expo Go? Mismo chequeo que usa expo-notifications. */
+function isExpoGo(): boolean {
+  return isRunningInExpoGo() || Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+}
 
 /** El chat que el usuario está mirando: su aviso no se muestra como banner. */
 let activeConversationId: string | null = null;
@@ -50,13 +56,13 @@ async function ensureAndroidChannels(): Promise<void> {
     name: "Mensajes",
     importance: AndroidImportance.HIGH,
     vibrationPattern: [0, 200, 120, 200],
-    lightColor: "#7C5CFF",
+    lightColor: "#5A64EA",
   });
   await Notifications.setNotificationChannelAsync("calls", {
     name: "Llamadas",
     importance: AndroidImportance.MAX,
     vibrationPattern: [0, 400, 200, 400],
-    lightColor: "#7C5CFF",
+    lightColor: "#5A64EA",
   });
 }
 
@@ -72,7 +78,8 @@ export type PushRegistration =
  */
 export async function registerForPush(): Promise<PushRegistration> {
   if (!Device.isDevice) return { status: "unsupported", reason: "simulator" };
-  if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient && Platform.OS === "android") {
+  // Expo Go no tiene push remotas en Android y además rechaza crear canales.
+  if (isExpoGo() && Platform.OS === "android") {
     return { status: "unsupported", reason: "expo-go" };
   }
   const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;

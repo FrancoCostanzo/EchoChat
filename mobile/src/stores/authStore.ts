@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 import { create } from "zustand";
-import type { AuthenticatedUser } from "@shared/types/user";
+import type { AuthenticatedUser, UpdateProfileRequest } from "@shared/types/user";
+import type { UploadFile } from "@/lib/api";
 import { api, ApiError } from "@/lib/api";
 import { authApi, usersApi } from "@/lib/endpoints";
 import { unregisterPush } from "@/lib/push";
@@ -31,6 +32,10 @@ interface AuthState {
   logout: () => Promise<void>;
   /** Cambia la presencia propia (en línea, ausente, ocupado…). Optimista. */
   setPresence: (presence: string) => Promise<void>;
+  /** Guarda cambios del perfil (nombre, puesto, mensaje de estado…). */
+  updateProfile: (data: UpdateProfileRequest) => Promise<void>;
+  /** Sube una foto de perfil nueva. */
+  uploadAvatar: (file: UploadFile) => Promise<void>;
 }
 
 const DEVICE_NAME = `EchoChat ${Platform.OS === "ios" ? "iOS" : "Android"}`;
@@ -118,6 +123,20 @@ export const useAuthStore = create<AuthState>()((set, get) => {
         // Si el servidor no responde igual se cierra la sesión local.
       }
       await clearSession();
+    },
+
+    updateProfile: async (data) => {
+      const before = get().user;
+      if (!before) return;
+      const { data: updated } = await usersApi.updateProfile(data);
+      set({ user: { ...before, ...updated } });
+    },
+
+    uploadAvatar: async (file) => {
+      const before = get().user;
+      if (!before) return;
+      const { data: updated } = await usersApi.uploadAvatar(file);
+      set({ user: { ...before, ...updated } });
     },
 
     setPresence: async (presence) => {

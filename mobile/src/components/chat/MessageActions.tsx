@@ -1,14 +1,13 @@
 import * as Clipboard from "expo-clipboard";
 import { BlurView } from "expo-blur";
 import { Typography, useThemeColor } from "heroui-native";
-import { Copy, Pencil, Reply, Trash2 } from "lucide-react-native";
+import { Copy, Pencil, Reply, Trash2, Forward } from "lucide-react-native";
 import { useCallback, useEffect, type ComponentRef, type JSX, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, BackHandler, Platform, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import Animated, {
   Easing,
   interpolate,
-  runOnJS,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -18,13 +17,9 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useUniwind } from "uniwind";
 import AnimatedPressable from "@/components/AnimatedPressable";
-import { AttachmentList, readSticker, StickerView } from "@/components/chat/Attachments";
-import MessageText from "@/components/chat/MessageText";
+import { BubbleSurface } from "@/components/chat/MessageBubble";
 import type { BubbleRect } from "@/components/chat/MessageBubble";
-import { messageSummary } from "@/lib/conversationDisplay";
-import { formatTime } from "@/lib/dates";
 import { haptics } from "@/lib/haptics";
-import { readMentions } from "@/lib/mentions";
 import type { ChatMessage } from "@/stores/chatStore";
 
 /** Los mismos atajos de reacción que muestra la web en el menú contextual. */
@@ -43,6 +38,7 @@ interface Props {
   blurTarget: RefObject<ComponentRef<typeof View> | null>;
   onClose: () => void;
   onReply: (message: ChatMessage) => void;
+  onForward: (message: ChatMessage) => void;
   onEdit: (message: ChatMessage) => void;
   onDelete: (message: ChatMessage) => void;
   onReact: (message: ChatMessage, emoji: string) => void;
@@ -100,11 +96,12 @@ export default function MessageActions({
   blurTarget,
   onClose,
   onReply,
+  onForward,
   onEdit,
   onDelete,
   onReact,
 }: Props): JSX.Element | null {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const { width: screenW, height: screenH } = useWindowDimensions();
@@ -126,11 +123,10 @@ export default function MessageActions({
       if (closing.get()) return;
       closing.set(true);
       const duration = reducedMotion ? 1 : CLOSE_MS;
-      progress.set(
-        withTiming(0, { duration, easing: Easing.out(Easing.quad) }, (finished) => {
-          if (finished) runOnJS(finishClose)(after);
-        }),
-      );
+      progress.set(withTiming(0, { duration, easing: Easing.out(Easing.quad) }));
+      // La acción elegida no puede viajar en el callback de Reanimated (hilo de UI):
+      // se cierra desde JS cuando termina la animación.
+      setTimeout(() => finishClose(after), duration);
     },
     [closing, finishClose, progress, reducedMotion],
   );
@@ -164,6 +160,10 @@ export default function MessageActions({
       close(() => fn(m));
     };
     actions.push({ key: "reply", icon: <Reply size={18} color={foreground} />, label: t("chat.reply"), onPress: run(onReply) });
+    // Un mensaje con algo que reenviar (los borrados y los de sistema no).
+    if (!message.is_deleted && message.type !== "system") {
+      actions.push({ key: "forward", icon: <Forward size={18} color={foreground} />, label: t("chat.forward"), onPress: run(onForward) });
+    }
     if (canCopy) {
       actions.push({
         key: "copy",
@@ -244,15 +244,6 @@ export default function MessageActions({
 
   if (!target || !message) return null;
 
-  const sticker = !message.is_deleted && message.type === "sticker" ? readSticker(message.metadata) : null;
-  const hasAttachments = !message.is_deleted && message.attachments.length > 0;
-  const isText = message.type === "text" || message.type === "forwarded" || message.type === "code";
-  const bodyText =
-    (isText || hasAttachments) && message.body
-      ? message.body
-      : sticker || hasAttachments
-        ? ""
-        : messageSummary(message.type, message.body, t);
   const isLight = theme === "light";
 
   return (
@@ -278,43 +269,20 @@ export default function MessageActions({
       {/* Mensaje seleccionado en su posición exacta (sin moverlo) */}
       <View
         pointerEvents="none"
-        style={{ position: "absolute", top: rect.y, left: rect.x, width: rect.width, height: rect.height }}
+        style={{ position: "absolute", top: rect.y, left: rect.x, width: rect.width }}
       >
-        {sticker ? (
-          <View className={`flex-1 pt-2 ${own ? "items-end" : "items-start"}`}>
-            <StickerView sticker={sticker} />
-          </View>
-        ) : (
-          <View className="flex-1 rounded-3xl shadow-overlay">
-            <View
-              className={`flex-1 overflow-hidden rounded-3xl px-3.5 pt-2 pb-1.5 ${
-                own ? "bg-bubble-own" : "bg-bubble-other border border-border"
-              }`}
-            >
-              {message.reply_to_id && !message.is_deleted && (
-                <View className={`mb-1.5 rounded-xl border-l-[3px] px-2.5 py-1.5 ${own ? "bg-black/20 border-white/70" : "bg-surface-secondary border-accent"}`}>
-                  <Typography type="body-xs" weight="bold" className={own ? "text-white" : "text-accent"} truncate>
-                    {message.reply_to_sender || t("chat.reply")}
-                  </Typography>
-                  <Typography type="body-sm" className={own ? "text-white/85" : "text-muted"} numberOfLines={2}>
-                    {messageSummary(message.reply_to_type, message.reply_to_body, t)}
-                  </Typography>
-                </View>
-              )}
-              {hasAttachments && <AttachmentList attachments={message.attachments} own={own} />}
-              {message.is_deleted ? (
-                <Typography className="italic text-muted">{t("messageTypes.deleted")}</Typography>
-              ) : bodyText ? (
-                <MessageText body={bodyText} own={own} mentions={readMentions(message.metadata)} currentUserId={currentUserId} />
-              ) : null}
-              {!message.is_deleted && (
-                <Typography type="body-xs" className={`self-end mt-0.5 ${own ? "text-bubble-own-foreground/70" : "text-muted"}`}>
-                  {formatTime(message.sent_at, i18n.language)}
-                </Typography>
-              )}
-            </View>
-          </View>
-        )}
+        {/* La misma superficie que la burbuja de la lista (MessageBubble.BubbleSurface):
+            con la copia anterior, hecha a mano, se veía distinta al mantener presionado. */}
+        <View className={own ? "items-end" : "items-start"}>
+          <BubbleSurface
+            message={message}
+            own={own}
+            first={rect.first ?? false}
+            showSender={rect.showSender ?? false}
+            currentUserId={currentUserId}
+            width={rect.width}
+          />
+        </View>
       </View>
 
       {/* Píldora de reacciones rápidas */}

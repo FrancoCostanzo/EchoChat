@@ -5,7 +5,7 @@ import { Spinner, Typography, useThemeColor } from "heroui-native";
 import { ChevronDown, ChevronLeft, Pin } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { Platform, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import Animated, {
   FadeInDown,
   FadeOutDown,
@@ -21,6 +21,7 @@ import AnimatedPressable from "@/components/AnimatedPressable";
 import CanvasBackground from "@/components/CanvasBackground";
 import Composer from "@/components/chat/Composer";
 import DaySeparator from "@/components/chat/DaySeparator";
+import ForwardSheet from "@/components/chat/ForwardSheet";
 import MessageActions, { type MessageActionsTarget } from "@/components/chat/MessageActions";
 import MessageBubble, { type BubbleRect } from "@/components/chat/MessageBubble";
 import TypingIndicator from "@/components/chat/TypingIndicator";
@@ -89,16 +90,18 @@ export default function ChatScreen(): JSX.Element {
   const [selected, setSelected] = useState<MessageActionsTarget | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editing, setEditing] = useState<ChatMessage | null>(null);
+  const [forwarding, setForwarding] = useState<ChatMessage | null>(null);
   const [showJump, setShowJump] = useState(false);
   const scrollOffsetRef = useRef(0);
 
   const isDirect = conversation?.type === "direct";
 
-  // En Android, AndroidManifest.xml ya aplica `adjustResize`; aplicar además
-  // paddingBottom provocaría doble redimensionado. En iOS sincronizamos frame a
-  // frame con `useAnimatedKeyboard()`.
+  // El teclado se sigue frame a frame con `useAnimatedKeyboard()` en las dos
+  // plataformas: con edge-to-edge (obligatorio desde Expo SDK 54) Android ya no
+  // achica la ventana con `adjustResize`, así que sin este padding el teclado
+  // tapaba el composer (verificado en el teléfono).
   const keyboardContainerStyle = useAnimatedStyle(() => ({
-    paddingBottom: Platform.OS === "ios" ? keyboard.height.get() : 0,
+    paddingBottom: keyboard.height.get(),
   }));
 
   useEffect(() => {
@@ -168,7 +171,14 @@ export default function ChatScreen(): JSX.Element {
     [run, toggleReaction],
   );
   const handleLongPress = useCallback((message: ChatMessage, rect: BubbleRect) => {
-    blurTargetRef.current?.measureInWindow((_x, y) => {
+    const target = blurTargetRef.current;
+    // En Expo Go el BlurTargetView no es una vista nativa medible: sin
+    // measureInWindow se usa la posición de la burbuja tal cual.
+    if (typeof target?.measureInWindow !== "function") {
+      setSelected({ message, rect });
+      return;
+    }
+    target.measureInWindow((_x, y) => {
       setSelected({ message, rect: { ...rect, y: rect.y - y } });
     });
   }, []);
@@ -225,7 +235,7 @@ export default function ChatScreen(): JSX.Element {
   );
 
   return (
-    <CanvasBackground>
+    <CanvasBackground variant="chat">
       <BlurTargetView ref={blurTargetRef} style={{ flex: 1 }}>
         <Animated.View style={keyboardContainerStyle} className="flex-1">
         <GlassView className="border-x-0 border-t-0" style={{ paddingTop: insets.top }}>
@@ -252,6 +262,7 @@ export default function ChatScreen(): JSX.Element {
                 <ConversationAvatar
                   name={name}
                   url={conversationAvatarUrl(conversation)}
+                  kind={conversation.type}
                   size="sm"
                   presence={isDirect ? conversation.member_presence : null}
                 />
@@ -385,6 +396,7 @@ export default function ChatScreen(): JSX.Element {
         blurTarget={blurTargetRef}
         onClose={() => setSelected(null)}
         onReply={handleReply}
+        onForward={setForwarding}
         onEdit={(m) => {
           setReplyTo(null);
           setEditing(m);
@@ -392,6 +404,7 @@ export default function ChatScreen(): JSX.Element {
         onDelete={(m) => void run(() => deleteMessage(m))}
         onReact={handleReaction}
       />
+      <ForwardSheet message={forwarding} onClose={() => setForwarding(null)} />
     </CanvasBackground>
   );
 }

@@ -98,7 +98,7 @@ export default function ConversationInfoScreen(): JSX.Element {
       <StackHeader title={t("info.title")} />
       <ScrollView contentContainerClassName="px-4 gap-4" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
         <CanvasPanel elevation={2} className="items-center gap-2 px-5 py-6">
-          <ConversationAvatar name={name} url={conversationAvatarUrl(conversation)} size="lg" presence={isDirect ? conversation.member_presence : null} />
+          <ConversationAvatar name={name} url={conversationAvatarUrl(conversation)} kind={conversation.type} size="lg" presence={isDirect ? conversation.member_presence : null} />
           <Typography className="font-display-semibold text-2xl text-foreground text-center">{name}</Typography>
           {subtitle ? (
             <Typography type="body-sm" color="muted">

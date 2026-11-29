@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { Spinner, Typography, useThemeColor } from "heroui-native";
-import { Download, FileText, Film, X } from "lucide-react-native";
+import { Download, FileText, Film, ImageOff, X } from "lucide-react-native";
 import { memo, useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { Linking, Modal, Pressable, StatusBar, View } from "react-native";
@@ -205,10 +205,30 @@ function ImageTile({ attachment, single, onOpen }: { attachment: MessageAttachme
   const url = useStorageUrl(attachment.id, "thumbnail");
   const ratio = attachment.image_width && attachment.image_height ? attachment.image_width / attachment.image_height : 4 / 3;
   const style = single ? { width: 240, height: Math.min(320, Math.max(140, 240 / ratio)) } : { width: 118, height: 118 };
+  const { t } = useTranslation();
+  const muted = useThemeColor("muted");
+  // El archivo puede no existir más en el almacenamiento (borrado, retención): avisarlo en vez de un recuadro vacío.
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <View className="overflow-hidden rounded-2xl bg-surface-secondary items-center justify-center gap-1.5 px-3" style={style}>
+        <ImageOff size={24} color={muted} />
+        <Typography type="body-xs" color="muted" align="center">
+          {t("chat.imageUnavailable")}
+        </Typography>
+      </View>
+    );
+  }
   return (
     <AnimatedPressable scaleTo={0.97} onPress={onOpen} className="overflow-hidden rounded-2xl" style={style}>
       {url ? (
-        <Image source={{ uri: url }} style={{ width: "100%", height: "100%" }} contentFit="cover" transition={150} />
+        <Image
+          source={{ uri: url }}
+          style={{ width: "100%", height: "100%" }}
+          contentFit="cover"
+          transition={150}
+          onError={() => setFailed(true)}
+        />
       ) : (
         <Shimmer className="flex-1 rounded-2xl" />
       )}

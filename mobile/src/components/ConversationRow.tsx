@@ -27,7 +27,7 @@ function ConversationRow({ conversation: c, typingNames, draft, onPress, onLongP
   let preview: JSX.Element;
   if (typingNames.length) {
     preview = (
-      <Typography type="body-sm" weight="medium" className="text-energy flex-1" truncate>
+      <Typography type="body-sm" weight="medium" className="text-accent flex-1" truncate>
         {c.type === "direct" ? t("chat.typing") : t("chat.typingNamed", { name: typingNames[0] })}
       </Typography>
     );
@@ -64,13 +64,13 @@ function ConversationRow({ conversation: c, typingNames, draft, onPress, onLongP
       accessibilityRole="button"
       accessibilityLabel={name}
     >
-      <ConversationAvatar name={name} url={conversationAvatarUrl(c)} presence={c.type === "direct" ? c.member_presence : null} />
+      <ConversationAvatar name={name} url={conversationAvatarUrl(c)} kind={c.type} presence={c.type === "direct" ? c.member_presence : null} />
       <View className="flex-1 gap-0.5">
         <View className="flex-row items-center gap-1.5">
           <Typography weight={unread ? "bold" : "semibold"} className="flex-1 text-foreground" truncate>
             {name}
           </Typography>
-          <Typography type="body-xs" weight={unread ? "semibold" : "normal"} className={unread ? "text-energy" : "text-muted"}>
+          <Typography className="text-[11px] text-muted">
             {formatListTime(c.last_message_at, t, i18n.language)}
           </Typography>
         </View>
@@ -79,8 +79,9 @@ function ConversationRow({ conversation: c, typingNames, draft, onPress, onLongP
           {c.is_muted && <BellOff size={14} color={muted} />}
           {c.is_pinned && <Pin size={14} color={muted} />}
           {unread && (
-            <View className={`min-w-5 h-5 px-1.5 rounded-full items-center justify-center ${c.is_muted ? "bg-default" : "bg-energy"}`}>
-              <Typography type="body-xs" weight="bold" className={c.is_muted ? "text-muted" : "text-energy-foreground"}>
+            // Rojo como en la web (bg-echo-dnd); gris si el chat está silenciado.
+            <View className={`min-w-5 h-5 px-1.5 rounded-full items-center justify-center ${c.is_muted ? "bg-default" : "bg-unread"}`}>
+              <Typography className={`text-[11px] font-bold ${c.is_muted ? "text-muted" : "text-white"}`}>
                 {c.unread_count > 99 ? "99+" : String(c.unread_count)}
               </Typography>
             </View>

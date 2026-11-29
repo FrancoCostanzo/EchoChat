@@ -102,11 +102,10 @@ export default function ActionSheet({ visible, title, preview, header, actions, 
   const close = useCallback(
     (after?: () => void) => {
       const duration = reducedMotion ? 1 : CLOSE_MS;
-      progress.set(
-        withTiming(0, { duration }, (finished) => {
-          if (finished) runOnJS(finishClose)(after);
-        }),
-      );
+      progress.set(withTiming(0, { duration }));
+      // La acción elegida no puede viajar en el callback de Reanimated (hilo de UI):
+      // se cierra desde JS cuando termina la animación.
+      setTimeout(() => finishClose(after), duration);
     },
     [finishClose, progress, reducedMotion],
   );

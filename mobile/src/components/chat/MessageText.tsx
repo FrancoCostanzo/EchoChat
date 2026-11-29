@@ -10,8 +10,12 @@ import { splitMentions } from "@/lib/mentions";
  * *cursiva*, ~~tachado~~, `código`, bloques ```código```, [links](url), URLs
  * sueltas y @menciones resueltas por el backend.
  */
+// Grupos numerados a propósito: Babel convierte los grupos con nombre en un
+// wrapper que `matchAll` pierde al clonar la regex, y `groups` llegaba vacío
+// (los tramos con formato desaparecían). Orden: 1 lenguaje, 2 bloque de código,
+// 3 código en línea, 4 negrita, 5 tachado, 6 cursiva, 7 texto de link, 8 URL.
 const TOKEN_RE =
-  /```(?<fenceLang>[a-zA-Z0-9_+-]*)\n?(?<fenceBody>[\s\S]*?)```|`(?<code>[^`\n]+)`|\*\*(?<bold>[^\n]+?)\*\*|~~(?<strike>[^\n]+?)~~|\*(?<italic>[^\n*]+?)\*|\[(?<linkText>[^\]\n]+)\]\((?<linkUrl>https?:\/\/[^\s)]+)\)/g;
+  /```([a-zA-Z0-9_+-]*)\n?([\s\S]*?)```|`([^`\n]+)`|\*\*([^\n]+?)\*\*|~~([^\n]+?)~~|\*([^\n*]+?)\*|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g;
 const URL_RE = /https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"]/g;
 
 interface Props {
@@ -40,7 +44,7 @@ function MessageText({ body, own, mentions, currentUserId, compact }: Props): JS
     blocks.push(
       <Text
         key={key++}
-        className={`font-normal ${compact ? "text-[14px] leading-[19px]" : "text-[15.5px] leading-[22px]"} ${textColor}`}
+        className={`font-normal ${compact ? "text-[14px] leading-[19px]" : "text-[15px] leading-[21px]"} ${textColor}`}
         selectable={false}
       >
         {inline}
@@ -83,37 +87,39 @@ function MessageText({ body, own, mentions, currentUserId, compact }: Props): JS
   };
 
   let lastIndex = 0;
-  // matchAll trabaja sobre una copia de la regex: no hace falta resetear lastIndex.
-  for (const match of body.matchAll(TOKEN_RE)) {
-    const index = match.index ?? 0;
+  // Copia local: `exec` con /g avanza lastIndex y la regex del módulo es compartida.
+  const tokens = new RegExp(TOKEN_RE.source, "g");
+  let match: RegExpExecArray | null;
+  while ((match = tokens.exec(body)) !== null) {
+    const index = match.index;
     if (index > lastIndex) pushPlain(body.slice(lastIndex, index));
-    const g = match.groups ?? {};
-    if (g.fenceBody !== undefined) {
+    const [, , fenceBody, code, bold, strike, italic, linkText, linkUrl] = match;
+    if (fenceBody !== undefined) {
       flushInline();
       blocks.push(
         <View key={key++} className={`my-1 rounded-xl px-3 py-2 ${codeClass}`}>
           <Text className={`font-mono text-[13px] leading-[18px] ${own ? "text-white" : "text-foreground"}`}>
-            {g.fenceBody.replace(/\n$/, "")}
+            {fenceBody.replace(/\n$/, "")}
           </Text>
         </View>,
       );
-    } else if (g.code !== undefined) {
+    } else if (code !== undefined) {
       inline.push(
         <Text key={key++} className={`font-mono text-[13.5px] ${codeClass}`}>
-          {` ${g.code} `}
+          {` ${code} `}
         </Text>,
       );
-    } else if (g.bold !== undefined) {
-      inline.push(<Text key={key++} className="font-bold">{g.bold}</Text>);
-    } else if (g.strike !== undefined) {
-      inline.push(<Text key={key++} className="line-through opacity-80">{g.strike}</Text>);
-    } else if (g.italic !== undefined) {
-      inline.push(<Text key={key++} className="italic">{g.italic}</Text>);
-    } else if (g.linkText !== undefined && g.linkUrl) {
-      const url = g.linkUrl;
+    } else if (bold !== undefined) {
+      inline.push(<Text key={key++} className="font-bold">{bold}</Text>);
+    } else if (strike !== undefined) {
+      inline.push(<Text key={key++} className="line-through opacity-80">{strike}</Text>);
+    } else if (italic !== undefined) {
+      inline.push(<Text key={key++} className="italic">{italic}</Text>);
+    } else if (linkText !== undefined && linkUrl) {
+      const url = linkUrl;
       inline.push(
         <Text key={key++} className={linkClass} onPress={() => openUrl(url)}>
-          {g.linkText}
+          {linkText}
         </Text>,
       );
     }

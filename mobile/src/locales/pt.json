@@ -35,15 +35,14 @@
     "search": "Buscar conversas",
     "clearSearch": "Limpar busca",
     "noResults": "Nenhuma conversa encontrada.",
-    "filterAll": "Todas",
-    "filterUnread": "Não lidas",
-    "filterGroups": "Grupos",
-    "filterChannels": "Canais",
     "pin": "Fixar conversa",
     "unpin": "Desafixar conversa",
     "mute": "Silenciar",
     "unmute": "Ativar notificações",
-    "newChat": "Nova conversa"
+    "newChat": "Nova conversa",
+    "sectionDirect": "Mensagens diretas",
+    "sectionGroups": "Grupos",
+    "sectionChannels": "Canais"
   },
   "chat": {
     "placeholder": "Digite uma mensagem",
@@ -72,7 +71,11 @@
     "pinned": "Mensagem fixada",
     "jumpToLatest": "Ir para a última mensagem",
     "failedTapRetry": "Não enviada. Toque na mensagem para tentar de novo.",
-    "actionError": "Não foi possível concluir a ação. Toque para fechar."
+    "actionError": "Não foi possível concluir a ação. Toque para fechar.",
+    "forward": "Encaminhar",
+    "forwarded": "Encaminhada",
+    "imageUnavailable": "Imagem indisponível",
+    "react": "Reagir"
   },
   "messageTypes": {
     "media": "📎 Anexo",
@@ -196,5 +199,45 @@
     "tooMany": "Você pode anexar até {{count}} arquivos por mensagem.",
     "cameraDenied": "Sem permissão para usar a câmera. Ative nos ajustes do celular.",
     "pickError": "Não foi possível abrir o arquivo."
+  },
+  "forward": {
+    "title": "Encaminhar para…",
+    "send_one": "Encaminhar para {{count}} conversa",
+    "send_other": "Encaminhar para {{count}} conversas",
+    "error": "Não foi possível encaminhar a mensagem."
+  },
+  "poll": {
+    "single": "Uma opção",
+    "multiple": "Várias opções",
+    "anonymous": "Anônima",
+    "closed": "Encerrada",
+    "votes_one": "{{count}} voto",
+    "votes_other": "{{count}} votos"
+  },
+  "location": {
+    "open": "Abrir no mapa"
+  },
+  "contactShare": {
+    "unknown": "Contato",
+    "message": "Enviar mensagem"
+  },
+  "code": {
+    "copied": "Copiado"
+  },
+  "profile": {
+    "title": "Meu perfil",
+    "edit": "Editar perfil",
+    "changePhoto": "Trocar foto",
+    "displayName": "Nome",
+    "status": "Mensagem de status",
+    "statusPlaceholder": "Ex.: Em reunião até as 15h",
+    "jobTitle": "Cargo",
+    "department": "Área",
+    "extension": "Ramal",
+    "save": "Salvar",
+    "nameRequired": "O nome não pode ficar vazio.",
+    "saveError": "Não foi possível salvar as alterações.",
+    "photoError": "Não foi possível trocar a foto.",
+    "photoOnlyImages": "Escolha uma imagem, não um vídeo."
   }
 }

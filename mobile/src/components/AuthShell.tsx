@@ -27,7 +27,7 @@ export default function AuthShell({ title, subtitle, children }: Props): JSX.Ele
         >
           <Animated.View entering={FadeInDown.duration(500)} className="items-center gap-4">
             <LinearGradient
-              colors={["#8B6DFF", "#5B3FE0"]}
+              colors={["#6775EE", "#4B53C5"]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
               style={{ width: 72, height: 72, borderRadius: 24, alignItems: "center", justifyContent: "center" }}

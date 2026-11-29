@@ -50,6 +50,7 @@ export default function AppLayout(): JSX.Element {
       <Stack.Screen name="conversation/[id]" />
       <Stack.Screen name="new-group" options={{ animation: "slide_from_bottom" }} />
       <Stack.Screen name="channels" options={{ animation: "slide_from_bottom" }} />
+      <Stack.Screen name="profile" />
     </Stack>
   );
 }
