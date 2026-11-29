@@ -9,6 +9,7 @@ import { conversationsApi, messagesApi, pollsApi, storageApi } from "@/lib/endpo
 import { detectBodyFormat } from "@/lib/markdown";
 import { setActiveConversationForPush } from "@/lib/push";
 import { getSocket } from "@/lib/socket";
+import { useAuthStore } from "@/stores/authStore";
 
 /**
  * Estado de chats de la app móvil: un recorte de frontend/src/stores/chatStore.ts
@@ -55,6 +56,8 @@ interface ChatState {
   hasMore: Record<string, boolean>;
   loadingOlder: Record<string, boolean>;
   typing: TypingMap;
+  /** { userId: presence } — fuente en vivo para contactos y miembros de grupos. */
+  onlineUsers: Record<string, string>;
   pinned: Record<string, MessageResponse | null>;
   members: Record<string, MemberResponse[]>;
   drafts: Record<string, string>;
@@ -222,6 +225,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
     hasMore: {},
     loadingOlder: {},
     typing: {},
+    onlineUsers: {},
     pinned: {},
     members: {},
     drafts: {},
@@ -561,12 +565,55 @@ export const useChatStore = create<ChatState>()((set, get) => {
           return { typing: { ...s.typing, [conversationId]: conv } };
         });
 
-      const onPresence = (event: { userId: string; presence: string }) =>
-        set((s) => ({
-          conversations: s.conversations.map((c) =>
-            c.other_user_id === event.userId ? { ...c, member_presence: event.presence } : c,
-          ),
-        }));
+      const onPresence = (event: {
+        userId: string;
+        presence: string;
+        preferred_presence?: string;
+        presence_message?: string | null;
+        away_until?: string | null;
+        auto_reply_enabled?: boolean;
+      }) => {
+        const hasMessage = "presence_message" in event;
+        set((s) => {
+          const nextMembers: Record<string, MemberResponse[]> = {};
+          let membersChanged = false;
+          for (const [convId, list] of Object.entries(s.members)) {
+            if (list.some((m) => m.user_id === event.userId)) {
+              membersChanged = true;
+              nextMembers[convId] = list.map((m) =>
+                m.user_id === event.userId ? { ...m, presence: event.presence } : m,
+              );
+            } else {
+              nextMembers[convId] = list;
+            }
+          }
+          return {
+            onlineUsers: { ...s.onlineUsers, [event.userId]: event.presence },
+            conversations: s.conversations.map((c) =>
+              c.other_user_id === event.userId
+                ? {
+                    ...c,
+                    member_presence: event.presence,
+                    member_presence_message: hasMessage ? (event.presence_message ?? null) : c.member_presence_message,
+                  }
+                : c,
+            ),
+            ...(membersChanged ? { members: nextMembers } : {}),
+          };
+        });
+        if (event.userId === userId) {
+          const patch: Record<string, unknown> = { presence: event.presence };
+          if ("preferred_presence" in event && event.preferred_presence) {
+            patch.preferred_presence = event.preferred_presence;
+          }
+          if (hasMessage) patch.presence_message = event.presence_message ?? null;
+          if ("away_until" in event) patch.away_until = event.away_until ?? null;
+          if ("auto_reply_enabled" in event && typeof event.auto_reply_enabled === "boolean") {
+            patch.auto_reply_enabled = event.auto_reply_enabled;
+          }
+          useAuthStore.getState().updateUser(patch);
+        }
+      };
 
       const onConversationUpdated = (patch: { id?: string } & Partial<ConversationResponse>) => {
         if (!patch.id) return;
@@ -583,6 +630,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const ping = () => {
         if (AppState.currentState === "active" && socket.connected) socket.emit("presence:active");
       };
+      const onConnect = () => {
+        // Al reconectar desde segundo plano con la app visible, avisar actividad.
+        ping();
+      };
       const pingTimer = setInterval(ping, ACTIVITY_PING_MS);
       const appStateSub = AppState.addEventListener("change", (state) => {
         if (state !== "active") return;
@@ -590,6 +641,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         onReconnect();
       });
 
+      socket.on("connect", onConnect);
       socket.on("message:new", onNew);
       socket.on("message:edited", onPatch);
       socket.on("message:deleted", onPatch);
@@ -606,6 +658,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
       return () => {
         clearInterval(pingTimer);
         appStateSub.remove();
+        socket.off("connect", onConnect);
         socket.off("message:new", onNew);
         socket.off("message:edited", onPatch);
         socket.off("message:deleted", onPatch);
@@ -629,6 +682,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
         hasMore: {},
         loadingOlder: {},
         typing: {},
+        onlineUsers: {},
         pinned: {},
         members: {},
         drafts: {},

@@ -130,6 +130,24 @@
       "dnd": "Do not disturb",
       "offline": "Offline"
     },
+    "presenceHints": {
+      "dnd": "Silences notifications and calls",
+      "offline": "Appear invisible to others"
+    },
+    "away": {
+      "title": "Away mode",
+      "placeholder": "e.g. On vacation until Monday",
+      "duration": "Duration",
+      "durations": {
+        "none": "No limit",
+        "1h": "1 hour",
+        "evening": "Today 6:00 PM",
+        "tomorrow": "Tomorrow 9:00 AM"
+      },
+      "autoReply": "Auto-reply in direct chats",
+      "save": "Enable away",
+      "clear": "Clear away"
+    },
     "notifications": "Notifications",
     "pushOn": "Enabled on this phone",
     "pushDenied": "No permission. Enable them in your phone settings.",

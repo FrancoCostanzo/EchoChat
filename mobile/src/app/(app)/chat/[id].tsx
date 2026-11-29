@@ -144,10 +144,14 @@ export default function ChatScreen(): JSX.Element {
   if (typingNames.length) {
     subtitle = isDirect ? t("chat.typing") : t("chat.typingNamed", { name: typingNames[0] });
     subtitleAccent = true;
-  } else if (isDirect && conversation?.member_presence === "online") {
-    subtitle = t("chat.online");
-  } else if (isDirect && conversation?.member_presence === "away") {
-    subtitle = t("chat.away");
+  } else if (isDirect && conversation?.member_presence) {
+    const label = t(`settings.presenceOptions.${conversation.member_presence}`, {
+      defaultValue: conversation.member_presence,
+    });
+    subtitle = conversation.member_presence_message
+      ? `${label} · ${conversation.member_presence_message}`
+      : label;
+    subtitleAccent = conversation.member_presence === "online";
   } else if (!isDirect && members.length) {
     subtitle = t("chat.members", { count: members.length });
   }

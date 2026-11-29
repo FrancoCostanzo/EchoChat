@@ -130,6 +130,24 @@
       "dnd": "Não perturbe",
       "offline": "Offline"
     },
+    "presenceHints": {
+      "dnd": "Silencia notificações e chamadas",
+      "offline": "Aparecer invisível para os outros"
+    },
+    "away": {
+      "title": "Modo ausência",
+      "placeholder": "Ex: De férias até segunda",
+      "duration": "Duração",
+      "durations": {
+        "none": "Sem limite",
+        "1h": "1 hora",
+        "evening": "Hoje 18:00",
+        "tomorrow": "Amanhã 9:00"
+      },
+      "autoReply": "Responder automaticamente em chats diretos",
+      "save": "Ativar ausência",
+      "clear": "Limpar ausência"
+    },
     "notifications": "Notificações",
     "pushOn": "Ativadas neste celular",
     "pushDenied": "Sem permissão. Ative nos ajustes do celular.",

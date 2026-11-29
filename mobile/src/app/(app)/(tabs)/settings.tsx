@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { Button, Typography, useThemeColor } from "heroui-native";
+import { Button, Input, Switch, Typography, useThemeColor } from "heroui-native";
 import { Check, ChevronRight } from "lucide-react-native";
 import { useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
@@ -37,6 +37,26 @@ const PRESENCES = [
   { value: "offline", dot: "bg-muted" },
 ];
 
+type AwayDurationKey = "none" | "1h" | "evening" | "tomorrow";
+
+const AWAY_DURATIONS: AwayDurationKey[] = ["none", "1h", "evening", "tomorrow"];
+
+function computeAwayUntil(key: AwayDurationKey): string | null {
+  if (key === "none") return null;
+  const now = new Date();
+  if (key === "1h") return new Date(now.getTime() + 60 * 60 * 1000).toISOString();
+  if (key === "evening") {
+    const evening = new Date(now);
+    evening.setHours(18, 0, 0, 0);
+    if (evening.getTime() <= now.getTime()) evening.setDate(evening.getDate() + 1);
+    return evening.toISOString();
+  }
+  const tomorrow = new Date(now);
+  tomorrow.setDate(now.getDate() + 1);
+  tomorrow.setHours(9, 0, 0, 0);
+  return tomorrow.toISOString();
+}
+
 export default function SettingsScreen(): JSX.Element {
   const { t } = useTranslation();
   const tabSpace = useTabBarSpace();
@@ -48,11 +68,65 @@ export default function SettingsScreen(): JSX.Element {
   const setLanguage = usePrefsStore((s) => s.setLanguage);
 
   const setPresence = useAuthStore((s) => s.setPresence);
+  const setAway = useAuthStore((s) => s.setAway);
+  const clearAway = useAuthStore((s) => s.clearAway);
   const accent = useThemeColor("accent");
   const [presenceError, setPresenceError] = useState(false);
+  const [awayMessageDraft, setAwayMessageDraft] = useState<string | null>(null);
+  const [awayDuration, setAwayDuration] = useState<AwayDurationKey>("none");
+  const [awayAutoReplyDraft, setAwayAutoReplyDraft] = useState<boolean | null>(null);
+  const [awayBusy, setAwayBusy] = useState(false);
+  const [awayError, setAwayError] = useState(false);
   const push = usePushStore((s) => s.registration);
   const retryPush = usePushStore((s) => s.register);
   const [testState, setTestState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+
+  const awayMessage = awayMessageDraft ?? user?.presence_message ?? "";
+  const awayAutoReply = awayAutoReplyDraft ?? Boolean(user?.auto_reply_enabled);
+
+  const currentPresence = user?.preferred_presence ?? user?.presence ?? "online";
+  const isAwayActive = currentPresence === "away" && Boolean(user?.presence_message);
+
+  const saveAway = async () => {
+    if (!awayMessage.trim() || awayBusy) return;
+    haptics.tap();
+    setAwayBusy(true);
+    setAwayError(false);
+    try {
+      await setAway({
+        message: awayMessage.trim(),
+        until: computeAwayUntil(awayDuration),
+        auto_reply: awayAutoReply,
+      });
+      setAwayMessageDraft(null);
+      setAwayAutoReplyDraft(null);
+      haptics.success();
+    } catch {
+      setAwayError(true);
+      haptics.error();
+    } finally {
+      setAwayBusy(false);
+    }
+  };
+
+  const resetAway = async () => {
+    if (awayBusy) return;
+    haptics.tap();
+    setAwayBusy(true);
+    setAwayError(false);
+    try {
+      await clearAway();
+      setAwayMessageDraft(null);
+      setAwayDuration("none");
+      setAwayAutoReplyDraft(null);
+      haptics.success();
+    } catch {
+      setAwayError(true);
+      haptics.error();
+    } finally {
+      setAwayBusy(false);
+    }
+  };
 
   const pushText =
     push.status === "registered"
@@ -110,7 +184,13 @@ export default function SettingsScreen(): JSX.Element {
         <Section title={t("settings.presence")}>
           <CanvasPanel clip className="py-1">
             {PRESENCES.map((p) => {
-              const active = (user?.presence ?? "online") === p.value;
+              const active = currentPresence === p.value;
+              const hint =
+                p.value === "dnd"
+                  ? t("settings.presenceHints.dnd")
+                  : p.value === "offline"
+                    ? t("settings.presenceHints.offline")
+                    : null;
               return (
                 <Pressable
                   key={p.value}
@@ -125,9 +205,16 @@ export default function SettingsScreen(): JSX.Element {
                   accessibilityState={{ checked: active }}
                 >
                   <View className={`w-3 h-3 rounded-full ${p.dot}`} />
-                  <Typography weight={active ? "semibold" : "medium"} className="flex-1 text-foreground">
-                    {t(`settings.presenceOptions.${p.value}`)}
-                  </Typography>
+                  <View className="flex-1">
+                    <Typography weight={active ? "semibold" : "medium"} className="text-foreground">
+                      {t(`settings.presenceOptions.${p.value}`)}
+                    </Typography>
+                    {hint ? (
+                      <Typography type="body-xs" color="muted">
+                        {hint}
+                      </Typography>
+                    ) : null}
+                  </View>
                   {active && <Check size={18} color={accent} />}
                 </Pressable>
               );
@@ -138,6 +225,74 @@ export default function SettingsScreen(): JSX.Element {
               {t("chat.actionError")}
             </Typography>
           )}
+        </Section>
+
+        <Section title={t("settings.away.title")}>
+          <CanvasPanel className="gap-3 p-4">
+            <Input
+              value={awayMessage}
+              onChangeText={setAwayMessageDraft}
+              placeholder={t("settings.away.placeholder")}
+              maxLength={200}
+            />
+            <View className="gap-1.5">
+              <Typography type="body-xs" color="muted">
+                {t("settings.away.duration")}
+              </Typography>
+              <View className="flex-row flex-wrap gap-2">
+                {AWAY_DURATIONS.map((key) => {
+                  const selected = awayDuration === key;
+                  return (
+                    <Pressable
+                      key={key}
+                      onPress={() => {
+                        haptics.tap();
+                        setAwayDuration(key);
+                      }}
+                      className={`px-3 py-1.5 rounded-full ${selected ? "bg-accent" : "bg-surface-secondary"}`}
+                      accessibilityRole="radio"
+                      accessibilityState={{ checked: selected }}
+                    >
+                      <Typography
+                        type="body-xs"
+                        weight="semibold"
+                        className={selected ? "text-accent-foreground" : "text-foreground"}
+                      >
+                        {t(`settings.away.durations.${key}`)}
+                      </Typography>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+            <View className="flex-row items-center justify-between gap-3 pt-1">
+              <Typography type="body-sm" className="flex-1 text-foreground">
+                {t("settings.away.autoReply")}
+              </Typography>
+              <Switch isSelected={awayAutoReply} onSelectedChange={setAwayAutoReplyDraft} />
+            </View>
+            {awayError && (
+              <Typography type="body-sm" className="text-danger">
+                {t("chat.actionError")}
+              </Typography>
+            )}
+            <View className="flex-row gap-2 pt-1">
+              <Button
+                size="sm"
+                variant="secondary"
+                className="flex-1"
+                isDisabled={!awayMessage.trim() || awayBusy}
+                onPress={() => void saveAway()}
+              >
+                {t("settings.away.save")}
+              </Button>
+              {isAwayActive && (
+                <Button size="sm" variant="ghost" isDisabled={awayBusy} onPress={() => void resetAway()}>
+                  {t("settings.away.clear")}
+                </Button>
+              )}
+            </View>
+          </CanvasPanel>
         </Section>
 
         <Section title={t("settings.notifications")}>

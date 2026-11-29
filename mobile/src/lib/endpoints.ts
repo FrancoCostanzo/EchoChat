@@ -1,7 +1,7 @@
 import { api, type ApiEnvelope, type ApiMessageEnvelope, type UploadFile } from "./api";
 import type { StorageObjectResponse } from "@shared/types/storage";
 import type { LoginRequest, LoginResponse, AuthSuccessResponse, TotpChallengeRequest } from "@shared/types/auth";
-import type { AuthenticatedUser, UpdateProfileRequest, UserResponse } from "@shared/types/user";
+import type { AuthenticatedUser, AwayStateRequest, UpdateProfileRequest, UserResponse } from "@shared/types/user";
 import type {
   ConversationResponse, CreateConversationRequest, MemberResponse, UpdateMemberRequest,
 } from "@shared/types/conversation";
@@ -26,6 +26,8 @@ export const authApi = {
 
 export const usersApi = {
   updatePresence: (presence: string) => api.put<ApiEnvelope<UserResponse>>("/users/me/presence", { presence }),
+  setAway: (data: AwayStateRequest) => api.put<ApiEnvelope<UserResponse>>("/users/me/away", data),
+  clearAway: () => api.delete<ApiEnvelope<UserResponse>>("/users/me/away"),
   updateProfile: (data: UpdateProfileRequest) => api.put<ApiEnvelope<UserResponse>>("/users/me", data),
   search: (q: string, limit = 30) => api.get<ApiEnvelope<UserResponse[]>>("/users/search", { q, limit }),
   getById: (id: string) => api.get<ApiEnvelope<UserResponse>>(`/users/${id}`),

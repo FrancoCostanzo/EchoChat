@@ -39,6 +39,7 @@ export default function ConversationInfoScreen(): JSX.Element {
   const myId = useAuthStore((s) => s.user?.id);
   const conversation = useChatStore((s) => s.conversations.find((c) => c.id === id));
   const members = useChatStore((s) => s.members[id] ?? NO_MEMBERS);
+  const onlineUsers = useChatStore((s) => s.onlineUsers);
   const { loadMembers, updateMemberPrefs, leaveConversation } = useChatStore.getState();
   const [error, setError] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -158,7 +159,7 @@ export default function ConversationInfoScreen(): JSX.Element {
                       name={isMe ? `${memberName} (${t("chats.you")})` : memberName}
                       subtitle={m.username ? `@${m.username}` : null}
                       avatarUrl={m.avatar_url}
-                      presence={m.presence}
+                      presence={onlineUsers[m.user_id] ?? m.presence}
                       right={
                         m.role !== "member" ? (
                           <Chip size="sm" variant="soft">

@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 import { create } from "zustand";
-import type { AuthenticatedUser, UpdateProfileRequest } from "@shared/types/user";
+import type { AuthenticatedUser, AwayStateRequest, UpdateProfileRequest } from "@shared/types/user";
 import type { UploadFile } from "@/lib/api";
 import { api, ApiError } from "@/lib/api";
 import { authApi, usersApi } from "@/lib/endpoints";
@@ -32,6 +32,12 @@ interface AuthState {
   logout: () => Promise<void>;
   /** Cambia la presencia propia (en línea, ausente, ocupado…). Optimista. */
   setPresence: (presence: string) => Promise<void>;
+  /** Activa el estado de ausencia con mensaje, vencimiento opcional y auto-respuesta. */
+  setAway: (data: AwayStateRequest) => Promise<void>;
+  /** Quita el estado de ausencia y vuelve a en línea. */
+  clearAway: () => Promise<void>;
+  /** Aplica un parche parcial al usuario autenticado (p. ej. desde socket). */
+  updateUser: (patch: Partial<AuthenticatedUser>) => void;
   /** Guarda cambios del perfil (nombre, puesto, mensaje de estado…). */
   updateProfile: (data: UpdateProfileRequest) => Promise<void>;
   /** Sube una foto de perfil nueva. */
@@ -142,13 +148,31 @@ export const useAuthStore = create<AuthState>()((set, get) => {
     setPresence: async (presence) => {
       const before = get().user;
       if (!before) return;
-      set({ user: { ...before, presence } });
+      set({ user: { ...before, presence, preferred_presence: presence } });
       try {
-        await usersApi.updatePresence(presence);
+        const { data: updated } = await usersApi.updatePresence(presence);
+        set((s) => (s.user ? { user: { ...s.user, ...updated } } : s));
       } catch (err) {
         set({ user: before });
         throw err;
       }
     },
+
+    setAway: async (data) => {
+      const before = get().user;
+      if (!before) return;
+      const { data: updated } = await usersApi.setAway(data);
+      set({ user: { ...before, ...updated } });
+    },
+
+    clearAway: async () => {
+      const before = get().user;
+      if (!before) return;
+      const { data: updated } = await usersApi.clearAway();
+      set({ user: { ...before, ...updated } });
+    },
+
+    updateUser: (patch) =>
+      set((s) => (s.user ? { user: { ...s.user, ...patch } } : s)),
   };
 });

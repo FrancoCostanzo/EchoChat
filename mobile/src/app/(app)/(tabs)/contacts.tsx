@@ -66,6 +66,7 @@ export default function ContactsScreen(): JSX.Element {
   const tabSpace = useTabBarSpace();
   const myId = useAuthStore((s) => s.user?.id);
   const createConversation = useChatStore((s) => s.createConversation);
+  const onlineUsers = useChatStore((s) => s.onlineUsers);
 
   const [query, setQuery] = useState("");
   const search = useDebounced(query.trim(), 300);
@@ -125,6 +126,7 @@ export default function ContactsScreen(): JSX.Element {
 
       <FlashList
         data={list ?? []}
+        extraData={onlineUsers}
         keyExtractor={(p) => p.id}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -152,7 +154,7 @@ export default function ContactsScreen(): JSX.Element {
             name={item.name}
             subtitle={item.subtitle}
             avatarUrl={item.avatarUrl}
-            presence={item.presence}
+            presence={onlineUsers[item.id] ?? item.presence}
             onPress={() => void openChat(item)}
             right={opening === item.id ? <Spinner size="sm" /> : undefined}
           />
