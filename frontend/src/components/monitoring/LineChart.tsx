@@ -12,6 +12,7 @@ import {
   type ChartData,
   type ChartOptions,
 } from 'chart.js';
+import { useTranslation } from 'react-i18next';
 
 Chart.register(
   LineController,
@@ -34,7 +35,11 @@ interface LineChartProps {
   height?: number;
 }
 
-const LineChart = forwardRef(function LineChart({ data, options, height = 224 }: LineChartProps, ref: Ref<LineChartHandle>) {
+const LineChart = forwardRef(function LineChart(
+  { data, options, height = 224 }: LineChartProps,
+  ref: Ref<LineChartHandle>,
+) {
+  const { t } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const chartRef = useRef<Chart<'line'> | null>(null);
 
@@ -62,13 +67,14 @@ const LineChart = forwardRef(function LineChart({ data, options, height = 224 }:
       chartRef.current?.destroy();
       chartRef.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (!chartRef.current) return;
     chartRef.current.data = data;
     chartRef.current.options = options ?? {};
-    chartRef.current.update();
+    chartRef.current.update('none');
   }, [data, options]);
 
   return (
@@ -76,7 +82,7 @@ const LineChart = forwardRef(function LineChart({ data, options, height = 224 }:
       ref={canvasRef}
       style={{ width: '100%', height: `${height}px` }}
       role="img"
-      aria-label={data?.datasets?.[0]?.label || 'Gráfico de tendencias'}
+      aria-label={data?.datasets?.[0]?.label || t('monitoring.trends.chartAriaFallback')}
     />
   );
 });

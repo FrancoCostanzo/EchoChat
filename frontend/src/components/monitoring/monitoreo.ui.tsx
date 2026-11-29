@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from 'react';
-import { Card, Chip, Tooltip } from '@heroui/react';
+import { Chip, Popover } from '@heroui/react';
 import { Info } from 'lucide-react';
-import monitoreoServices from '@/services/monitoring/monitoring.service';
+import { useTranslation } from 'react-i18next';
 import {
   getStatusColor,
   parseHttpRoute,
@@ -12,42 +12,47 @@ import {
 
 type IconType = ComponentType<{ className?: string }>;
 
-export const InfoTooltip = ({ content, placement = 'top' }: { content?: ReactNode; placement?: 'top' | 'bottom' | 'left' | 'right' }) => {
+/** Click/keyboard/touch-accessible info popover (no nested button). */
+export const InfoTooltip = ({
+  content,
+  placement = 'bottom',
+}: {
+  content?: ReactNode;
+  placement?: 'top' | 'bottom' | 'left' | 'right';
+}) => {
+  const { t } = useTranslation();
   if (!content) return null;
   return (
-    <Tooltip delay={300} closeDelay={100}>
-      <Tooltip.Trigger
-        aria-label="Más información"
-        className="inline-flex cursor-help align-middle"
+    <Popover>
+      <Popover.Trigger
+        aria-label={t('monitoring.moreInfo')}
+        className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full align-middle text-muted transition-colors hover:bg-default hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
-        <Info className="w-3.5 h-3.5 text-default-400 hover:text-default-600 transition-colors" />
-      </Tooltip.Trigger>
-      <Tooltip.Content showArrow placement={placement}>
-        <Tooltip.Arrow />
-        <div className="max-w-72 px-1 py-0.5 text-xs leading-relaxed whitespace-pre-line">
+        <Info className="h-3.5 w-3.5" />
+      </Popover.Trigger>
+      <Popover.Content placement={placement} className="max-w-72 p-0">
+        <Popover.Dialog className="px-3 py-2 text-xs leading-relaxed text-foreground whitespace-pre-line">
           {content}
-        </div>
-      </Tooltip.Content>
-    </Tooltip>
+        </Popover.Dialog>
+      </Popover.Content>
+    </Popover>
   );
 };
 
-export const LabelWithTooltip = ({ label, tooltip, className = '' }: { label: ReactNode; tooltip?: ReactNode; className?: string }) => (
+export const LabelWithTooltip = ({
+  label,
+  tooltip,
+  className = '',
+}: {
+  label: ReactNode;
+  tooltip?: ReactNode;
+  className?: string;
+}) => (
   <span className={`inline-flex items-center gap-1 ${className}`}>
-    {label}
+    <span>{label}</span>
     {tooltip && <InfoTooltip content={tooltip} />}
   </span>
 );
-
-export const QuickStatCard = ({ label, icon, tooltip }: { label: ReactNode; icon?: IconType; tooltip?: ReactNode }) => {
-  const IconEl = icon;
-  return (
-    <div className="flex items-center gap-2 mb-2">
-      {IconEl && <IconEl className="w-4 h-4 text-primary shrink-0" />}
-      <LabelWithTooltip label={label} tooltip={tooltip} className="text-xs text-default-600" />
-    </div>
-  );
-};
 
 interface StatBlockProps {
   label: ReactNode;
@@ -58,15 +63,15 @@ interface StatBlockProps {
 }
 
 export const StatBlock = ({ label, value, unit, tooltip, className = '' }: StatBlockProps) => (
-  <div className={`flex flex-col gap-2 rounded-large bg-default-50 dark:bg-default-100/5 p-4 ${className}`}>
+  <div className={`echo-panel-solid echo-border flex flex-col gap-1.5 rounded-2xl border p-4 ${className}`}>
     <LabelWithTooltip
       label={label}
       tooltip={tooltip}
-      className="text-xs font-medium text-default-500 uppercase tracking-wide"
+      className="text-[11px] font-semibold uppercase tracking-wider text-muted"
     />
     <div className="flex items-baseline gap-1.5">
-      <span className="text-2xl font-bold tabular-nums text-foreground">{value ?? 'N/A'}</span>
-      {unit && <span className="text-sm font-medium text-default-500">{unit}</span>}
+      <span className="text-2xl font-bold tabular-nums text-foreground">{value ?? '—'}</span>
+      {unit && <span className="text-sm font-medium text-muted">{unit}</span>}
     </div>
   </div>
 );
@@ -81,43 +86,53 @@ interface MetricItemProps {
   tooltip?: ReactNode | null;
 }
 
-export const MetricItem = ({ label, value, unit, icon, progress = null, subtext = null, tooltip = null }: MetricItemProps) => {
+export const MetricItem = ({
+  label,
+  value,
+  unit,
+  icon,
+  progress = null,
+  subtext = null,
+  tooltip = null,
+}: MetricItemProps) => {
   const IconEl = icon;
+  const clamped = progress !== null ? Math.max(0, Math.min(100, progress)) : null;
+
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex justify-between items-start">
-        <div className="flex items-center gap-2 text-default-600">
-          {IconEl && <IconEl className="w-4 h-4 shrink-0" />}
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2 text-muted">
+          {IconEl && <IconEl className="h-4 w-4 shrink-0" />}
           <LabelWithTooltip label={label} tooltip={tooltip} className="text-sm font-medium" />
         </div>
-        <div className="text-right">
-          <span className="text-sm font-bold text-foreground">{value ?? 'N/A'}</span>
-          {unit && <span className="text-xs text-default-500 ml-1">{unit}</span>}
+        <div className="shrink-0 text-right tabular-nums">
+          <span className="text-sm font-semibold text-foreground">{value ?? '—'}</span>
+          {unit ? <span className="text-xs text-muted">{' '}{unit}</span> : null}
         </div>
       </div>
-      {progress !== null && (
-        <div className="w-full bg-default-200 rounded-full h-1.5">
+      {clamped !== null && (
+        <div className="h-2 w-full overflow-hidden rounded-full bg-default">
           <div
-            className={`h-1.5 rounded-full ${
-              progress > 90 ? 'bg-danger' : progress > 75 ? 'bg-warning' : 'bg-success'
+            className={`h-full rounded-full transition-all ${
+              clamped > 90 ? 'bg-danger' : clamped > 75 ? 'bg-warning' : 'bg-success'
             }`}
-            style={{ width: `${Math.min(100, progress)}%` }}
+            style={{ width: `${Math.max(clamped, clamped > 0 ? 2 : 0)}%` }}
             role="progressbar"
-            aria-valuenow={progress}
+            aria-valuenow={Math.round(clamped)}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label={typeof label === 'string' ? `${label}: ${progress}%` : `${progress}%`}
+            aria-label={typeof label === 'string' ? `${label}: ${Math.round(clamped)}%` : `${Math.round(clamped)}%`}
           />
         </div>
       )}
-      {subtext && <span className="text-xs text-default-400 text-right">{subtext}</span>}
+      {subtext && <span className="text-right text-xs text-muted">{subtext}</span>}
     </div>
   );
 };
 
 export const TableColumnHeader = ({ label, tooltip }: { label: ReactNode; tooltip?: ReactNode }) => (
   <span className="inline-flex items-center gap-1">
-    {label}
+    <span>{label}</span>
     {tooltip && <InfoTooltip content={tooltip} placement="top" />}
   </span>
 );
@@ -125,21 +140,60 @@ export const TableColumnHeader = ({ label, tooltip }: { label: ReactNode; toolti
 export const HttpRouteLabel = ({ route }: { route?: string | null }) => {
   const { method, path } = parseHttpRoute(route);
   return (
-    <span className="inline-flex items-center gap-2 min-w-0 max-w-full">
+    <span className="inline-flex max-w-full min-w-0 items-center gap-2">
       {method && (
-        <Chip
-          size="sm"
-          variant="soft"
-          color={getHttpMethodColor(method)}
-          className="h-5 min-w-0 px-1.5"
-        >
-          <Chip.Label className="font-mono text-[10px] font-bold px-0">{method}</Chip.Label>
-        </Chip>
+        <>
+          <Chip
+            size="sm"
+            variant="soft"
+            color={getHttpMethodColor(method)}
+            className="h-5 min-w-0 shrink-0 px-1.5"
+          >
+            <Chip.Label className="px-0 font-mono text-[10px] font-bold">{method}</Chip.Label>
+          </Chip>
+          <span className="sr-only">{' '}</span>
+        </>
       )}
-      <span className="font-mono text-xs truncate text-default-700">{path}</span>
+      <span className="truncate font-mono text-xs text-foreground" title={path}>{path}</span>
     </span>
   );
 };
+
+/** Spatial Canvas monitoring section card with guaranteed horizontal header. */
+export const MonitoringCard = ({
+  title,
+  icon: IconEl,
+  iconBgClass = 'bg-accent-soft',
+  iconTextClass = 'echo-accent-fg',
+  tooltip,
+  action,
+  bodyClassName = 'p-5',
+  children,
+}: {
+  title: ReactNode;
+  icon?: IconType;
+  iconBgClass?: string;
+  iconTextClass?: string;
+  tooltip?: ReactNode;
+  action?: ReactNode;
+  bodyClassName?: string;
+  children: ReactNode;
+}) => (
+  <section className="echo-panel-solid echo-border flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border">
+    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-separator px-5 py-3.5">
+      <div className="flex min-w-0 items-center gap-2.5">
+        {IconEl && (
+          <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${iconBgClass}`}>
+            <IconEl className={`h-4 w-4 ${iconTextClass}`} />
+          </div>
+        )}
+        <LabelWithTooltip label={title} tooltip={tooltip} className="text-sm font-semibold text-foreground" />
+      </div>
+      {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+    </header>
+    <div className={`min-w-0 flex-1 ${bodyClassName}`}>{children}</div>
+  </section>
+);
 
 interface StatusCardProps {
   title: ReactNode;
@@ -150,30 +204,26 @@ interface StatusCardProps {
 }
 
 export const StatusCard = ({ title, status, icon, children, tooltip = null }: StatusCardProps) => {
-  const IconEl = icon;
+  const { t } = useTranslation();
   const color = getStatusColor(status);
   const bgClass = STATUS_BG_CLASSES[color] || STATUS_BG_CLASSES.default;
   const textClass = STATUS_TEXT_CLASSES[color] || STATUS_TEXT_CLASSES.default;
 
   return (
-    <Card className="h-full">
-      <Card.Header className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <div className={`p-2 rounded-lg shrink-0 ${bgClass}`}>
-            <IconEl className={`w-5 h-5 ${textClass}`} />
-          </div>
-          <LabelWithTooltip label={title} tooltip={tooltip} className="font-semibold text-foreground" />
-        </div>
-        {status && (
-          <Chip color={color} variant="soft" size="sm" className="capitalize shrink-0">
-            {monitoreoServices.getStatusLabel(status)}
-          </Chip>
-        )}
-      </Card.Header>
-      <hr className="border-divider" />
-      <Card.Content className="flex flex-col gap-4">
-        {children}
-      </Card.Content>
-    </Card>
+    <MonitoringCard
+      title={title}
+      icon={icon}
+      iconBgClass={bgClass}
+      iconTextClass={textClass}
+      tooltip={tooltip}
+      bodyClassName="flex flex-col gap-4 p-5"
+      action={status ? (
+        <Chip color={color} variant="soft" size="sm" className="shrink-0">
+          {t(`monitoring.statusLabels.${status}`, status)}
+        </Chip>
+      ) : undefined}
+    >
+      {children}
+    </MonitoringCard>
   );
 };

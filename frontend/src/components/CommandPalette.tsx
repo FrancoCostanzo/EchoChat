@@ -15,6 +15,10 @@ import {
   Search,
   CornerDownLeft,
   Phone,
+  Plug,
+  ScrollText,
+  HardDrive,
+  Activity,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '@/stores/authStore';
@@ -34,6 +38,8 @@ interface NavItemDef {
   labelKey: string;
   path: string;
   adminOnly?: boolean;
+  adminPerm?: string | null;
+  sectionKey?: string;
 }
 
 const NAV_ITEMS: NavItemDef[] = [
@@ -45,6 +51,12 @@ const NAV_ITEMS: NavItemDef[] = [
   { id: 'nav-saved', icon: Bookmark, labelKey: 'sidebar.saved', path: '/saved' },
   { id: 'nav-notifications', icon: Bell, labelKey: 'sidebar.notifications', path: '/notifications' },
   { id: 'nav-admin', icon: Shield, labelKey: 'sidebar.admin', path: '/admin', adminOnly: true },
+  { id: 'nav-admin-users', icon: Users, labelKey: 'admin.sections.users', sectionKey: 'sidebar.admin', path: '/admin/users', adminOnly: true, adminPerm: 'admin.users' },
+  { id: 'nav-admin-integrations', icon: Plug, labelKey: 'admin.sections.integrations', sectionKey: 'sidebar.admin', path: '/admin/integrations', adminOnly: true, adminPerm: 'admin.users' },
+  { id: 'nav-admin-settings', icon: Settings, labelKey: 'admin.sections.settings', sectionKey: 'sidebar.admin', path: '/admin/settings', adminOnly: true, adminPerm: 'admin.settings' },
+  { id: 'nav-admin-audit', icon: ScrollText, labelKey: 'admin.sections.audit', sectionKey: 'sidebar.admin', path: '/admin/audit', adminOnly: true, adminPerm: 'admin.view_audit' },
+  { id: 'nav-admin-storage', icon: HardDrive, labelKey: 'admin.sections.storage', sectionKey: 'sidebar.admin', path: '/admin/storage', adminOnly: true, adminPerm: 'admin.storage' },
+  { id: 'nav-admin-monitoring', icon: Activity, labelKey: 'admin.sections.monitoring', sectionKey: 'sidebar.admin', path: '/admin/monitoring', adminOnly: true, adminPerm: null },
   { id: 'nav-settings', icon: Settings, labelKey: 'sidebar.settings', path: '/settings' },
 ];
 
@@ -70,8 +82,9 @@ export default function CommandPalette() {
   const user = useAuthStore((s) => s.user);
   const { conversations, setActiveConversation } = useChatStore();
 
-  const canAdmin = (user?.roles || []).includes('super_admin')
-    || (user?.permissions || []).some((p) => p.startsWith('admin.'));
+  const isSuper = (user?.roles || []).includes('super_admin');
+  const perms = user?.permissions || [];
+  const canAdmin = isSuper || perms.some((p) => p.startsWith('admin.'));
 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -102,9 +115,18 @@ export default function CommandPalette() {
 
   const results = useMemo<PaletteResult[]>(() => {
     const navResults: NavResultItem[] = NAV_ITEMS
-      .filter((item) => !item.adminOnly || canAdmin)
-      .filter((item) => !q || t(item.labelKey).toLowerCase().includes(q))
-      .map((item) => ({ ...item, type: 'nav', label: t(item.labelKey) }));
+      .filter((item) => {
+        if (!item.adminOnly) return true;
+        if (!canAdmin) return false;
+        if (isSuper || item.adminPerm === undefined || item.adminPerm === null) return true;
+        return perms.includes(item.adminPerm);
+      })
+      .map((item) => ({
+        ...item,
+        type: 'nav' as const,
+        label: item.sectionKey ? `${t(item.sectionKey)} · ${t(item.labelKey)}` : t(item.labelKey),
+      }))
+      .filter((item) => !q || item.label.toLowerCase().includes(q) || item.path.toLowerCase().includes(q));
 
     const convResults: ConversationResultItem[] = conversations
       .filter((c) => {
@@ -122,7 +144,7 @@ export default function CommandPalette() {
       }));
 
     return [...convResults, ...navResults];
-  }, [q, conversations, t, canAdmin]);
+  }, [q, conversations, t, canAdmin, isSuper, perms]);
 
   useEffect(() => {
     setActiveIndex(0);

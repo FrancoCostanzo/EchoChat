@@ -2,11 +2,12 @@ import React, { useCallback, useEffect, useState, type ComponentType } from 'rea
 import {
   Activity,
   AlertTriangle,
+  BarChart3,
   CheckCircle,
+  Database,
   RefreshCw,
   Server,
-  Database,
-  BarChart3,
+  TrendingUp,
   Wifi,
   XCircle,
 } from 'lucide-react';
@@ -15,7 +16,8 @@ import {
 } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
 import monitoreoServices from '@/services/monitoring/monitoring.service';
-import { getStatusColor, MONITOREO_TOOLTIPS as T } from './monitoreo.helpers';
+import { AdminErrorBanner } from '@/components/admin/AdminPrimitives';
+import { getStatusColor } from './monitoreo.helpers';
 import { StatBlock, InfoTooltip } from './monitoreo.ui';
 import VistaServidor from './VistaServidor';
 import VistaBaseDatos from './VistaBaseDatos';
@@ -38,7 +40,7 @@ const MONITOREO_TABS: { key: string; labelKey: string; icon: IconType }[] = [
   { key: 'database', labelKey: 'monitoring.tabs.database', icon: Database },
   { key: 'http', labelKey: 'monitoring.tabs.http', icon: BarChart3 },
   { key: 'cron', labelKey: 'monitoring.tabs.cron', icon: Wifi },
-  { key: 'tendencias', labelKey: 'monitoring.tabs.trends', icon: BarChart3 },
+  { key: 'tendencias', labelKey: 'monitoring.tabs.trends', icon: TrendingUp },
 ];
 
 const STATUS_ICON_MAP: Record<string, IconType> = {
@@ -77,10 +79,10 @@ export default function MonitoreoDashboard() {
   const loadData = useCallback(async (isManual = false) => {
     try {
       if (isManual) setRefreshing(true);
-      setError(null);
       const response = await monitoreoServices.getDashboard();
       setDashboard(response.data);
       setLastUpdate(new Date());
+      setError(null);
     } catch (err) {
       setError(t('monitoring.loadError'));
       console.error('Error loading dashboard:', err);
@@ -90,27 +92,27 @@ export default function MonitoreoDashboard() {
     }
   }, [t]);
 
-  useEffect(() => { loadData(); }, [loadData]);
+  useEffect(() => { void loadData(); }, [loadData]);
 
   useEffect(() => {
     if (!refreshMs) return undefined;
-    const interval = setInterval(() => loadData(), refreshMs);
+    const interval = setInterval(() => { void loadData(); }, refreshMs);
     return () => clearInterval(interval);
   }, [refreshMs, loadData]);
 
-  if (loading) {
+  if (loading && !dashboard) {
     return (
       <div className="flex flex-col items-center gap-3 py-20">
         <Spinner size="lg" />
-        <p className="text-sm text-default-500">{t('monitoring.loading')}</p>
+        <p className="text-sm text-muted">{t('monitoring.loading')}</p>
       </div>
     );
   }
 
-  if (error) {
+  if (error && !dashboard) {
     return (
       <div className="flex flex-col items-center gap-3 py-20 text-center">
-        <AlertTriangle className="w-10 h-10 text-danger" />
+        <AlertTriangle className="h-10 w-10 text-danger" />
         <p className="text-sm text-danger">{error}</p>
         <Button size="sm" onPress={() => loadData(true)}>{t('monitoring.retry')}</Button>
       </div>
@@ -131,11 +133,20 @@ export default function MonitoreoDashboard() {
 
   return (
     <div className="space-y-5">
-      {/* ── Barra de estado + controles ── */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Inline stale-data banner if a background refresh failed (never wipes live dashboard) */}
+      {error && dashboard && (
+        <AdminErrorBanner
+          message={t('monitoring.staleBanner', { message: error })}
+          onRetry={() => loadData(true)}
+          retryLabel={t('monitoring.retry')}
+        />
+      )}
+
+      {/* Status + refresh controls bar */}
+      <div className="echo-panel-solid echo-border flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <Chip color={getStatusColor(overallStatus)} variant="soft" size="sm">
-            <OverallIcon className="w-3 h-3" />
+            <OverallIcon className="h-3.5 w-3.5" />
             <Chip.Label>{statusChipLabel}</Chip.Label>
           </Chip>
           {dashboard?.reasons && dashboard.reasons.length > 0 && (
@@ -149,16 +160,17 @@ export default function MonitoreoDashboard() {
           </Chip>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {lastUpdate && (
-            <span className="text-xs text-default-400">
-              {lastUpdate.toLocaleTimeString()}
+            <span className="text-xs tabular-nums text-muted" title={t('monitoring.tooltips.actualizacion')}>
+              {t('monitoring.stats.updated')}: {lastUpdate.toLocaleTimeString()}
             </span>
           )}
           <Select
             aria-label={t('monitoring.refreshInterval')}
+            variant="secondary"
             value={String(refreshMs)}
-            onChange={(v) => setRefreshMs(Number(v))}
+            onChange={(v) => { if (v != null) setRefreshMs(Number(v)); }}
             className="w-32"
           >
             <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
@@ -179,54 +191,61 @@ export default function MonitoreoDashboard() {
             isPending={refreshing}
             onPress={() => loadData(true)}
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             {t('monitoring.refreshBtn')}
           </Button>
         </div>
       </div>
 
-      {/* ── Métricas rápidas ── */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      {/* Quick KPIs (4 distinct metrics, no duplicate timestamp) */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatBlock
           label={t('monitoring.stats.uptime')}
-          value={server?.info?.uptimeFormatted || 'N/A'}
-          tooltip={T.uptime}
+          value={server?.info?.uptimeFormatted || '—'}
+          tooltip={t('monitoring.tooltips.uptime')}
         />
         <StatBlock
           label={t('monitoring.stats.pool')}
-          value={`${db?.pool?.busyConnections ?? 0}/${db?.pool?.totalConnections ?? 0}`}
-          tooltip={T.poolDb}
+          value={`${db?.pool?.busyConnections ?? 0} / ${db?.pool?.totalConnections ?? 0}`}
+          tooltip={t('monitoring.tooltips.poolDb')}
         />
         <StatBlock
           label={t('monitoring.stats.heap')}
           value={server?.process?.memory?.heapLimitPercentage ?? 0}
           unit="%"
-          tooltip={T.heap}
+          tooltip={t('monitoring.tooltips.heap')}
         />
         <StatBlock
-          label={t('monitoring.stats.updated')}
-          value={lastUpdate ? lastUpdate.toLocaleTimeString() : '—'}
-          tooltip={T.actualizacion}
+          label={t('monitoring.stats.dbLatency')}
+          value={db?.connection?.responseTime != null ? db.connection.responseTime.toFixed(1) : '—'}
+          unit={db?.connection?.responseTime != null ? 'ms' : undefined}
+          tooltip={t('monitoring.tooltips.tiempoRespuestaDb')}
         />
       </div>
 
-      {/* ── Secciones detalladas ── */}
+      {/* Sub-sections with horizontal overflow support */}
       <div className="space-y-4">
-        <Tabs selectedKey={activeTab} onSelectionChange={(k) => setActiveTab(String(k))}>
-          <Tabs.ListContainer>
-            <Tabs.List aria-label={t('monitoring.sections')}>
-              {MONITOREO_TABS.map((tab) => (
-                <Tabs.Tab key={tab.key} id={tab.key}>
-                  <span className="flex items-center gap-1.5">
-                    {React.createElement(tab.icon, { className: 'w-3.5 h-3.5' })}
-                    {t(tab.labelKey)}
-                  </span>
-                  <Tabs.Indicator />
-                </Tabs.Tab>
-              ))}
-            </Tabs.List>
-          </Tabs.ListContainer>
-        </Tabs>
+        <div className="-mx-1 overflow-x-auto px-1 pb-1">
+          <Tabs
+            selectedKey={activeTab}
+            onSelectionChange={(k) => setActiveTab(String(k))}
+            className="w-fit min-w-0"
+          >
+            <Tabs.ListContainer>
+              <Tabs.List aria-label={t('monitoring.sections')} className="inline-flex w-fit">
+                {MONITOREO_TABS.map((tab) => (
+                  <Tabs.Tab key={tab.key} id={tab.key} className="w-auto shrink-0 whitespace-nowrap px-3">
+                    <span className="flex items-center gap-1.5">
+                      {React.createElement(tab.icon, { className: 'h-3.5 w-3.5' })}
+                      {t(tab.labelKey)}
+                    </span>
+                    <Tabs.Indicator />
+                  </Tabs.Tab>
+                ))}
+              </Tabs.List>
+            </Tabs.ListContainer>
+          </Tabs>
+        </div>
         <div>{renderTabContent(activeTab, dashboard)}</div>
       </div>
     </div>

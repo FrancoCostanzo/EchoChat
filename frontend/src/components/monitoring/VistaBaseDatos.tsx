@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle, Clock, List, Zap, Database, Network } from 'lucide-react';
-import { Card, Chip, Table } from '@heroui/react';
-import { StatusCard, MetricItem, LabelWithTooltip } from './monitoreo.ui';
-import { MONITOREO_TOOLTIPS as T, sortItems, type SortDescriptor } from './monitoreo.helpers';
+import { AlertCircle, CheckCircle, Clock, Database, List, Network, Zap } from 'lucide-react';
+import { Chip, Table } from '@heroui/react';
+import { useTranslation } from 'react-i18next';
+import { StatusCard, MetricItem, LabelWithTooltip, MonitoringCard } from './monitoreo.ui';
+import { sortItems, type SortDescriptor } from './monitoreo.helpers';
 import type { DashboardData } from '@/types/monitoring';
 
 interface ConnectionRow {
@@ -15,6 +16,7 @@ interface ConnectionRow {
 }
 
 const VistaBaseDatos = ({ dashboard }: { dashboard?: DashboardData | null }) => {
+  const { t, i18n } = useTranslation();
   const db = dashboard?.components?.database;
   const dbDetails = dashboard?.databaseDetails;
   const qps = dashboard?.performance?.queriesPerSecond ?? 0;
@@ -22,162 +24,209 @@ const VistaBaseDatos = ({ dashboard }: { dashboard?: DashboardData | null }) => 
   const waitStats = dbDetails?.waitStats;
   const cumulativeWaitStats = waitStats?.cumulativeSinceServerStart;
 
-  const [sortCol, setSortCol] = useState('session_id');
-  const [sortDir, setSortDir] = useState<SortDescriptor['direction']>('ascending');
+  const [sortDescriptor, setSortDescriptor] = useState<SortDescriptor>({
+    column: 'session_id',
+    direction: 'ascending',
+  });
 
   const connectionRows = useMemo(() => {
     const rows: ConnectionRow[] = (dbDetails?.connectionCount?.connection_details || []).map((conn, id) => ({
       id,
       session_id: conn.session_id ?? 0,
-      program_name: conn.program_name ?? '',
-      host_name: conn.host_name ?? '',
-      status: conn.status ?? '',
-      database_name: conn.database_name ?? '',
+      program_name: conn.program_name?.trim() || '',
+      host_name: conn.host_name?.trim() || '',
+      status: conn.status?.trim() || '',
+      database_name: conn.database_name?.trim() || '',
     }));
-    return sortItems(rows, { column: sortCol, direction: sortDir }, (item, col) => item[col as keyof ConnectionRow]);
-  }, [dbDetails?.connectionCount?.connection_details, sortCol, sortDir]);
+    return sortItems(
+      rows,
+      sortDescriptor,
+      (item, col) => item[col as keyof ConnectionRow],
+      i18n.language,
+    );
+  }, [dbDetails?.connectionCount?.connection_details, sortDescriptor, i18n.language]);
 
-  const toggleSort = (col: string) => {
-    if (sortCol === col) {
-      setSortDir((d) => (d === 'ascending' ? 'descending' : 'ascending'));
-    } else {
-      setSortCol(col);
-      setSortDir('ascending');
-    }
-  };
+  const hasProgramData = connectionRows.some((r) => Boolean(r.program_name));
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-      <StatusCard title="Base de Datos" status={db?.status} icon={Database}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
-          <div className="space-y-4">
-            <h4 className="text-sm font-semibold text-default-500 uppercase tracking-wider">Estado del Pool</h4>
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+      <StatusCard title={t('monitoring.database.title')} status={db?.status} icon={Database}>
+        <div className="grid grid-cols-1 gap-x-8 gap-y-5 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+          <div className="space-y-3.5">
+            <h4 className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+              {t('monitoring.database.poolStatus')}
+            </h4>
             <MetricItem
-              label="Conexiones Totales"
+              label={t('monitoring.database.totalConnections')}
               value={pool?.totalConnections}
-              unit={pool?.maxConnections ? `/ ${pool.maxConnections} max` : ''}
+              unit={
+                pool?.maxConnections ? (
+                  <span className="whitespace-nowrap">/ {pool.maxConnections} {t('monitoring.database.maxUnit')}</span>
+                ) : undefined
+              }
               progress={pool?.maxConnections ? (pool.totalConnections / pool.maxConnections) * 100 : null}
               icon={Network}
-              tooltip={T.conexionesTotales}
+              tooltip={t('monitoring.tooltips.conexionesTotales')}
             />
-            <MetricItem label="Conexiones Ocupadas" value={pool?.busyConnections} icon={AlertCircle} tooltip={T.conexionesOcupadas} />
-            <MetricItem label="Conexiones Libres" value={pool?.idleConnections} icon={CheckCircle} tooltip={T.conexionesLibres} />
-            <MetricItem label="Peticiones en Espera" value={pool?.pendingRequests ?? 0} icon={Clock} tooltip={T.peticionesEspera} />
-          </div>
-          <div className="space-y-4">
-            <h4 className="text-sm font-semibold text-default-500 uppercase tracking-wider">Rendimiento</h4>
             <MetricItem
-              label="Tiempo de Respuesta"
-              value={db?.connection?.responseTime?.toFixed(2)}
+              label={t('monitoring.database.busyConnections')}
+              value={pool?.busyConnections}
+              icon={AlertCircle}
+              tooltip={t('monitoring.tooltips.conexionesOcupadas')}
+            />
+            <MetricItem
+              label={t('monitoring.database.idleConnections')}
+              value={pool?.idleConnections}
+              icon={CheckCircle}
+              tooltip={t('monitoring.tooltips.conexionesLibres')}
+            />
+            <MetricItem
+              label={t('monitoring.database.pendingRequests')}
+              value={pool?.pendingRequests ?? 0}
+              icon={Clock}
+              tooltip={t('monitoring.tooltips.peticionesEspera')}
+            />
+          </div>
+
+          <div className="space-y-3.5">
+            <h4 className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+              {t('monitoring.database.performance')}
+            </h4>
+            <MetricItem
+              label={t('monitoring.database.responseTime')}
+              value={db?.connection?.responseTime != null ? db.connection.responseTime.toFixed(2) : '—'}
               unit="ms"
               icon={Clock}
-              tooltip={T.tiempoRespuestaDb}
+              tooltip={t('monitoring.tooltips.tiempoRespuestaDb')}
             />
             <MetricItem
-              label="Tamaño BD"
+              label={t('monitoring.database.dbSize')}
               value={dbDetails?.databaseSize?.size_mb}
               unit="MB"
               icon={Database}
-              tooltip={T.tamanoBd}
+              tooltip={t('monitoring.tooltips.tamanoBd')}
             />
-            <MetricItem label="Consultas/seg (real)" value={qps?.toFixed(2)} icon={Zap} tooltip={T.consultasSeg} />
+            <MetricItem
+              label={t('monitoring.database.qps')}
+              value={qps.toFixed(2)}
+              icon={Zap}
+              tooltip={t('monitoring.tooltips.consultasSeg')}
+            />
           </div>
         </div>
 
         {cumulativeWaitStats && cumulativeWaitStats.length > 0 && (
           <>
-            <hr className="border-divider my-4" />
-            <p className="text-xs text-default-400 mb-2">{waitStats?.note}</p>
-            <LabelWithTooltip
-              label="Wait Stats (Top 5)"
-              tooltip={T.waitStatsAcum}
-              className="text-sm font-semibold text-default-500 uppercase tracking-wider mb-3 block"
-            />
-            <div className="space-y-3">
-              {cumulativeWaitStats.slice(0, 5).map((stat, idx) => (
-                <div key={idx} className="flex items-center justify-between text-xs">
-                  <div className="flex flex-col">
-                    <span className="font-medium text-foreground">{stat.wait_type}</span>
-                    <span className="text-default-400">{stat.waiting_tasks_count} tareas</span>
-                  </div>
-                  <span className="font-bold">{parseInt(stat.wait_time_ms, 10).toLocaleString()} ms</span>
-                </div>
-              ))}
+            <hr className="border-separator" />
+            <div className="space-y-2.5">
+              <LabelWithTooltip
+                label={t('monitoring.database.waitStatsTop5')}
+                tooltip={t('monitoring.tooltips.waitStatsAcum')}
+                className="text-[11px] font-semibold uppercase tracking-wider text-muted"
+              />
+              {waitStats?.note && <p className="text-xs text-muted">{waitStats.note}</p>}
+              <div className="divide-y divide-separator rounded-xl border border-separator bg-default/35">
+                {cumulativeWaitStats.slice(0, 5).map((stat, idx) => {
+                  const ms = Math.max(0, parseInt(stat.wait_time_ms, 10) || 0);
+                  return (
+                    <div key={idx} className="flex items-center justify-between gap-3 px-3.5 py-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-foreground">{stat.wait_type}</p>
+                        <p className="text-muted">
+                          {t('monitoring.database.tasksCount', { count: stat.waiting_tasks_count })}
+                        </p>
+                      </div>
+                      <span className="shrink-0 font-mono font-semibold tabular-nums text-foreground">
+                        {ms.toLocaleString()} ms
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </>
         )}
 
         {Array.isArray(dbDetails?.currentWaits) && dbDetails.currentWaits.length > 0 && (
           <>
-            <hr className="border-divider my-4" />
-            <LabelWithTooltip
-              label="Waits Actuales (tiempo real)"
-              tooltip={T.waitsActuales}
-              className="text-sm font-semibold text-default-500 uppercase tracking-wider mb-3 block"
-            />
-            <div className="space-y-2 max-h-48 overflow-y-auto">
-              {dbDetails.currentWaits.map((w, idx) => (
-                <div key={idx} className="flex justify-between text-xs border-b border-divider pb-1">
-                  <span className="font-mono">{w.session_id} · {w.wait_type}</span>
-                  <span>{w.wait_time} ms</span>
-                </div>
-              ))}
+            <hr className="border-separator" />
+            <div className="space-y-2.5">
+              <LabelWithTooltip
+                label={t('monitoring.database.currentWaits')}
+                tooltip={t('monitoring.tooltips.waitsActuales')}
+                className="text-[11px] font-semibold uppercase tracking-wider text-muted"
+              />
+              <div className="max-h-48 divide-y divide-separator overflow-y-auto rounded-xl border border-separator bg-default/35">
+                {dbDetails.currentWaits.map((w, idx) => (
+                  <div key={idx} className="flex items-center justify-between gap-2 px-3.5 py-2 text-xs">
+                    <span className="truncate font-mono text-foreground">{w.session_id} · {w.wait_type}</span>
+                    <span className="shrink-0 font-mono tabular-nums text-muted">{Math.max(0, w.wait_time)} ms</span>
+                  </div>
+                ))}
+              </div>
             </div>
           </>
         )}
       </StatusCard>
 
-      <Card className="h-full">
-        <Card.Header className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <List className="w-5 h-5 text-primary" />
-            <h3 className="font-semibold text-foreground">Conexiones Activas</h3>
-          </div>
-          <Chip size="sm" variant="soft">
-            {dbDetails?.connectionCount?.active_connections || 0} activas
+      <MonitoringCard
+        title={t('monitoring.database.activeConnections')}
+        icon={List}
+        bodyClassName="p-0"
+        action={(
+          <Chip size="sm" variant="soft" color="accent">
+            {t('monitoring.database.activeCount', { count: dbDetails?.connectionCount?.active_connections || 0 })}
           </Chip>
-        </Card.Header>
-        <hr className="border-divider" />
-        <Card.Content className="p-0">
-          {connectionRows.length > 0 ? (
-            <Table>
-              <Table.ScrollContainer>
-                <Table.Content aria-label="Conexiones activas" className="min-w-[520px]">
-                  <Table.Header>
-                    {['session_id', 'program_name', 'host_name', 'status', 'database_name'].map((col) => (
-                      <Table.Column key={col} isRowHeader={col === 'session_id'}>
-                        <button type="button" className="text-xs font-semibold uppercase" onClick={() => toggleSort(col)}>
-                          {col === 'session_id' ? 'ID' : col === 'program_name' ? 'Programa' : col === 'host_name' ? 'Host' : col === 'status' ? 'Estado' : 'BD'}
-                          {sortCol === col ? (sortDir === 'ascending' ? ' ↑' : ' ↓') : ''}
-                        </button>
-                      </Table.Column>
-                    ))}
-                  </Table.Header>
-                  <Table.Body>
-                    {connectionRows.map((item) => (
-                      <Table.Row key={item.id} id={String(item.id)}>
-                        <Table.Cell><span className="font-mono">{item.session_id}</span></Table.Cell>
+        )}
+      >
+        {connectionRows.length > 0 ? (
+          <Table>
+            <Table.ScrollContainer className="max-h-[520px] overflow-auto">
+              <Table.Content
+                aria-label={t('monitoring.database.activeConnections')}
+                className="min-w-[460px]"
+                sortDescriptor={sortDescriptor}
+                onSortChange={(d) => setSortDescriptor({ column: String(d.column), direction: d.direction })}
+              >
+                <Table.Header className="sticky top-0 z-10">
+                  <Table.Column id="session_id" isRowHeader allowsSorting>ID</Table.Column>
+                  {hasProgramData && (
+                    <Table.Column id="program_name" allowsSorting>{t('monitoring.database.colProgram')}</Table.Column>
+                  )}
+                  <Table.Column id="host_name" allowsSorting>{t('monitoring.database.colHost')}</Table.Column>
+                  <Table.Column id="status" allowsSorting>{t('monitoring.database.colStatus')}</Table.Column>
+                  <Table.Column id="database_name" allowsSorting>{t('monitoring.database.colDb')}</Table.Column>
+                </Table.Header>
+                <Table.Body>
+                  {connectionRows.map((item) => (
+                    <Table.Row key={item.id} id={String(item.id)}>
+                      <Table.Cell><span className="font-mono text-xs tabular-nums">{item.session_id}</span></Table.Cell>
+                      {hasProgramData && (
                         <Table.Cell>
-                          <span className="block truncate max-w-[150px]" title={item.program_name}>{item.program_name}</span>
+                          <span className="block max-w-[150px] truncate text-xs text-muted" title={item.program_name}>
+                            {item.program_name || '—'}
+                          </span>
                         </Table.Cell>
-                        <Table.Cell>{item.host_name}</Table.Cell>
-                        <Table.Cell>
-                          <Chip size="sm" color={item.status === 'active' ? 'success' : 'default'} variant="soft">
-                            {item.status}
-                          </Chip>
-                        </Table.Cell>
-                        <Table.Cell>{item.database_name}</Table.Cell>
-                      </Table.Row>
-                    ))}
-                  </Table.Body>
-                </Table.Content>
-              </Table.ScrollContainer>
-            </Table>
-          ) : (
-            <div className="p-8 text-center text-sm text-default-500">No hay detalles de conexión disponibles</div>
-          )}
-        </Card.Content>
-      </Card>
+                      )}
+                      <Table.Cell className="text-xs text-muted">{item.host_name || '—'}</Table.Cell>
+                      <Table.Cell>
+                        <Chip size="sm" color={item.status === 'active' ? 'success' : 'default'} variant="soft">
+                          {item.status || '—'}
+                        </Chip>
+                      </Table.Cell>
+                      <Table.Cell className="font-mono text-xs text-foreground">{item.database_name || '—'}</Table.Cell>
+                    </Table.Row>
+                  ))}
+                </Table.Body>
+              </Table.Content>
+            </Table.ScrollContainer>
+          </Table>
+        ) : (
+          <div className="p-8 text-center text-sm text-muted">
+            {t('monitoring.database.noConnections')}
+          </div>
+        )}
+      </MonitoringCard>
     </div>
   );
 };

@@ -22,6 +22,14 @@ export function formatFullTime(dateStr: string | null | undefined): string {
   return format(date, "d 'de' MMMM, HH:mm", { locale: es });
 }
 
+/** Timestamp exacto con segundos para tablas de administración (auditoría, email, storage). */
+export function formatAdminDateTime(dateStr: string | null | undefined): string {
+  if (!dateStr) return '—';
+  const date = new Date(dateStr);
+  if (isNaN(date.getTime())) return '—';
+  return format(date, 'dd/MM/yyyy HH:mm:ss');
+}
+
 // Etiqueta para el separador de día en la conversación: "Hoy", "Ayer" o la
 // fecha completa (p. ej. "Lunes, 23 de junio de 2026").
 export function formatDaySeparator(dateStr: string | null | undefined): string {

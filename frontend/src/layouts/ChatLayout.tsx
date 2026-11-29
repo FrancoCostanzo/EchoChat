@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Button, InputGroup, TextField, Tooltip } from '@heroui/react';
 import type { LucideIcon } from 'lucide-react';
@@ -69,6 +69,7 @@ const CONTENT_TRANSITION = { duration: 0.28, ease: [0.22, 1, 0.36, 1] as const }
 function contentKeyFor(pathname: string) {
   if (pathname === '/chat' || pathname === '/chat/new') return pathname;
   if (pathname.startsWith('/chat/')) return '/chat/:conversation';
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) return '/admin';
   return pathname;
 }
 
@@ -302,6 +303,7 @@ function UserPanel() {
             size="sm"
             variant="ghost"
             className="h-8 w-8 min-w-0"
+            aria-label={t('sidebar.settings')}
             onPress={() => navigate('/settings/profile')}
           >
             <Cog size={16} className="text-ink-100" />
@@ -616,21 +618,22 @@ function AdminSidebar() {
 
   return (
     <div className="echo-sidebar-bg flex h-full w-full flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-white/5 px-3 shadow-sm">
+      <div className="echo-border flex h-12 shrink-0 items-center gap-2 border-b px-3 shadow-sm">
         <Tooltip delay={0}>
           <Button
             isIconOnly
             size="sm"
             variant="ghost"
             className="h-7 w-7 min-w-0"
+            aria-label={t('admin.backToChat')}
             onPress={() => navigate('/chat')}
           >
             <ArrowLeft size={16} />
           </Button>
-          <Tooltip.Content><p>{t('common.back')}</p></Tooltip.Content>
+          <Tooltip.Content><p>{t('admin.backToChat')}</p></Tooltip.Content>
         </Tooltip>
-        <Shield size={15} className="text-accent" />
-        <h2 className="echo-display text-[17px] font-semibold">{t('admin.title')}</h2>
+        <Shield size={15} className="echo-accent-fg shrink-0" />
+        <h2 className="echo-display truncate text-[17px] font-semibold">{t('admin.title')}</h2>
       </div>
 
       <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-3">
@@ -700,6 +703,7 @@ export default function ChatLayout() {
   const pathname = location.pathname;
   const sidebarRef = useRef<HTMLElement>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const prefersReducedMotion = useReducedMotion();
 
   const isOnChatIndex = pathname === '/chat';
   const isContentRoute = !isOnChatIndex;
@@ -792,9 +796,9 @@ export default function ChatLayout() {
       >
         <motion.div
           key={contentKeyFor(pathname)}
-          initial={{ opacity: 0, y: 10, scale: 0.995 }}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 10, scale: 0.995 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={CONTENT_TRANSITION}
+          transition={prefersReducedMotion ? { duration: 0 } : CONTENT_TRANSITION}
           className="h-full min-h-0 flex-1"
         >
           <Outlet />
