@@ -26,6 +26,8 @@
     "title": "Chats",
     "empty": "Todavía no tenés conversaciones.",
     "logout": "Cerrar sesión",
+    "logoutConfirmTitle": "¿Cerrar sesión?",
+    "logoutConfirmBody": "Vas a dejar de recibir notificaciones de esta cuenta en este teléfono.",
     "untitled": "Sin nombre",
     "loadError": "No se pudieron cargar las conversaciones.",
     "you": "Vos",
@@ -86,7 +88,9 @@
   },
   "common": {
     "retry": "Reintentar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "download": "Descargar"
   },
   "tabs": {
     "chats": "Chats",

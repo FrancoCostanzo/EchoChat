@@ -1,14 +1,16 @@
+import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
 import { Button, Chip, Spinner, Typography, useThemeColor } from "heroui-native";
 import { BadgeCheck, Hash } from "lucide-react-native";
 import { useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { FlatList, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ChannelResponse } from "@shared/types/channel";
 import CanvasBackground from "@/components/CanvasBackground";
 import CanvasPanel from "@/components/CanvasPanel";
 import SearchField from "@/components/SearchField";
+import Shimmer from "@/components/Shimmer";
 import StackHeader from "@/components/StackHeader";
 import { channelsApi } from "@/lib/endpoints";
 import { haptics } from "@/lib/haptics";
@@ -62,6 +64,7 @@ export default function ChannelsScreen(): JSX.Element {
         ) ?? null,
       );
     } catch {
+      haptics.error();
       setError(true);
     } finally {
       setBusy(null);
@@ -128,7 +131,7 @@ export default function ChannelsScreen(): JSX.Element {
           </Typography>
         )}
       </View>
-      <FlatList
+      <FlashList
         data={channels ?? []}
         keyExtractor={(c) => c.id}
         renderItem={renderItem}
@@ -136,8 +139,19 @@ export default function ChannelsScreen(): JSX.Element {
         contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
         ListEmptyComponent={
           channels === null ? (
-            <View className="py-10 items-center">
-              <Spinner />
+            <View className="px-4 gap-3 pt-1">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <CanvasPanel key={i} className="p-4 gap-3" style={{ opacity: 1 - i * 0.16 }}>
+                  <View className="flex-row items-center gap-3">
+                    <Shimmer className="w-11 h-11 rounded-2xl" />
+                    <View className="flex-1 gap-2">
+                      <Shimmer className="h-3.5 w-32 rounded-full" />
+                      <Shimmer className="h-3 w-24 rounded-full" />
+                    </View>
+                  </View>
+                  <Shimmer className="h-3 w-4/5 rounded-full" />
+                </CanvasPanel>
+              ))}
             </View>
           ) : (
             <Typography color="muted" align="center" className="px-8 py-10">

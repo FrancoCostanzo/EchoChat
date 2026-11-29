@@ -49,7 +49,7 @@ export default function RootLayout(): JSX.Element {
       <HeroUINativeProvider config={{ devInfo: { stylingPrinciples: false } }}>
         <StatusBar style={theme === "light" ? "dark" : "light"} />
         {ready && (
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: background } }}>
+          <Stack screenOptions={{ headerShown: false, animation: "fade", contentStyle: { backgroundColor: background } }}>
             {/* Sin sesión, la primera pantalla disponible es login (si ya hay
                 servidor) o la de elegir servidor. */}
             <Stack.Protected guard={!user && hasServer}>

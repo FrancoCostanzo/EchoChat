@@ -4,8 +4,20 @@ import { AlertCircle, Check, CheckCheck, Clock, Reply } from "lucide-react-nativ
 import { memo, useRef, type ComponentRef, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { Linking, Pressable, View } from "react-native";
-import ReanimatedSwipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
-import Animated, { FadeIn, interpolate, useAnimatedStyle, type SharedValue } from "react-native-reanimated";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, {
+  Easing,
+  FadeInDown,
+  ZoomIn,
+  ZoomOut,
+  interpolate,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
+import AnimatedPressable from "@/components/AnimatedPressable";
 import { AttachmentList, LocalAttachmentList, readSticker, StickerView } from "@/components/chat/Attachments";
 import MessageText from "@/components/chat/MessageText";
 import { messageSummary } from "@/lib/conversationDisplay";
@@ -38,22 +50,10 @@ export interface BubbleRect {
   height: number;
 }
 
-const SWIPE_TRIGGER = 56;
-
-function ReplyHint({ translation }: { translation: SharedValue<number> }): JSX.Element {
-  const accent = useThemeColor("accent");
-  const style = useAnimatedStyle(() => ({
-    opacity: interpolate(translation.value, [0, SWIPE_TRIGGER], [0, 1], "clamp"),
-    transform: [{ scale: interpolate(translation.value, [0, SWIPE_TRIGGER], [0.5, 1], "clamp") }],
-  }));
-  return (
-    <Animated.View style={[{ width: SWIPE_TRIGGER, alignItems: "center", justifyContent: "center" }, style]}>
-      <View className="w-8 h-8 rounded-full bg-accent-soft items-center justify-center">
-        <Reply size={16} color={accent} />
-      </View>
-    </Animated.View>
-  );
-}
+const SWIPE_TRIGGER = 48;
+const SWIPE_MAX = 68;
+const RETURN_SPRING = { damping: 20, stiffness: 320, mass: 0.7 };
+const PRESS_SPRING = { damping: 18, stiffness: 380, mass: 0.6 };
 
 function Status({ message }: { message: ChatMessage }): JSX.Element {
   const [danger] = useThemeColor(["danger"]);
@@ -78,14 +78,18 @@ function MessageBubble({
   onRetry,
 }: Props): JSX.Element {
   const { t, i18n } = useTranslation();
-  const swipeRef = useRef<SwipeableMethods>(null);
+  const reducedMotion = useReducedMotion();
+  const accent = useThemeColor("accent");
   const bubbleRef = useRef<ComponentRef<typeof View>>(null);
+  const swipeX = useSharedValue(0);
+  const triggered = useSharedValue(false);
+  const holdScale = useSharedValue(1);
+
   const deleted = message.is_deleted || message.type === "deleted_placeholder";
   const isText = message.type === "text" || message.type === "forwarded" || message.type === "code";
   const sticker = !deleted && message.type === "sticker" ? readSticker(message.metadata) : null;
   const localFiles = message._localFiles;
   const hasAttachments = !deleted && (message.attachments.length > 0 || !!localFiles?.length);
-  // En adjuntos el body es el epígrafe; un sticker no lleva texto.
   const body = deleted
     ? t("messageTypes.deleted")
     : (isText || hasAttachments) && message.body
@@ -100,20 +104,76 @@ function MessageBubble({
   const shape = own
     ? `rounded-3xl ${first ? "" : "rounded-tr-lg"} ${last ? "rounded-br-md" : "rounded-br-lg"}`
     : `rounded-3xl ${first ? "" : "rounded-tl-lg"} ${last ? "rounded-bl-md" : "rounded-bl-lg"}`;
-  // Stickers y GIFs van "sueltos", sin burbuja (igual que la web).
   const surface = sticker ? "" : own ? "bg-bubble-own shadow-surface" : "bg-bubble-other border border-border";
   const metaColor = own && !sticker ? "text-bubble-own-foreground/70" : "text-muted";
+
+  const canSwipe = !deleted && !message._localId;
+  // Mensajes ajenos se deslizan hacia la derecha; propios hacia la izquierda (siempre hacia adentro).
+  const dir = own ? -1 : 1;
+
+  const pan = Gesture.Pan()
+    .enabled(canSwipe)
+    .activeOffsetX(own ? [-16, 9999] : [-9999, 16])
+    .failOffsetY([-10, 10])
+    .onUpdate((e) => {
+      const raw = e.translationX * dir;
+      if (raw <= 0) {
+        swipeX.set(0);
+        return;
+      }
+      // Resistencia progresiva después del umbral para sensación física.
+      const clamped = raw <= SWIPE_TRIGGER ? raw : SWIPE_TRIGGER + (raw - SWIPE_TRIGGER) * 0.35;
+      swipeX.set(Math.min(SWIPE_MAX, clamped) * dir);
+      if (raw >= SWIPE_TRIGGER && !triggered.get()) {
+        triggered.set(true);
+        runOnJS(haptics.tap)();
+      } else if (raw < SWIPE_TRIGGER * 0.7 && triggered.get()) {
+        triggered.set(false);
+      }
+    })
+    .onEnd(() => {
+      if (triggered.get()) {
+        runOnJS(onReply)(message);
+      }
+      triggered.set(false);
+      swipeX.set(withSpring(0, RETURN_SPRING));
+    })
+    .onFinalize(() => {
+      triggered.set(false);
+      swipeX.set(withSpring(0, RETURN_SPRING));
+    });
+
+  const bubbleTranslate = useAnimatedStyle(() => ({
+    transform: [{ translateX: swipeX.get() }, { scale: holdScale.get() }],
+  }));
+
+  const replyHintStyle = useAnimatedStyle(() => {
+    const dist = Math.abs(swipeX.get());
+    return {
+      opacity: interpolate(dist, [8, SWIPE_TRIGGER], [0, 1], "clamp"),
+      transform: [{ scale: interpolate(dist, [8, SWIPE_TRIGGER], [0.55, 1.05], "clamp") }],
+    };
+  });
 
   const bubble = (
     <Pressable
       ref={bubbleRef}
+      onPressIn={() => {
+        if (!reducedMotion && !deleted && !message._localId) {
+          holdScale.set(withSpring(0.975, PRESS_SPRING));
+        }
+      }}
+      onPressOut={() => {
+        if (!reducedMotion) holdScale.set(withSpring(1, PRESS_SPRING));
+      }}
       onLongPress={() => {
         if (message._localId) return;
         haptics.press();
+        if (!reducedMotion) holdScale.set(withSpring(1, PRESS_SPRING));
         bubbleRef.current?.measureInWindow((x, y, width, height) => onLongPress(message, { x, y, width, height }));
       }}
       onPress={failed ? () => onRetry(message) : undefined}
-      delayLongPress={280}
+      delayLongPress={260}
       className={`max-w-[82%] px-3.5 pt-2 pb-1.5 ${shape} ${surface} ${failed ? "opacity-70" : ""}`}
     >
       {showSender && !own && first && (
@@ -184,27 +244,39 @@ function MessageBubble({
   );
 
   return (
-    <Animated.View entering={message._localId ? FadeIn.duration(180) : undefined} className={`px-3 ${last ? "mb-2" : "mb-0.5"}`}>
-      {deleted || message._localId ? (
-        <View className={own ? "items-end" : "items-start"}>{bubble}</View>
-      ) : (
-        <ReanimatedSwipeable
-          ref={swipeRef}
-          friction={2}
-          leftThreshold={SWIPE_TRIGGER}
-          overshootLeft={false}
-          dragOffsetFromLeft={12}
-          renderLeftActions={(_progress, translation) => <ReplyHint translation={translation} />}
-          onSwipeableWillOpen={() => {
-            haptics.tap();
-            onReply(message);
-          }}
-          // Deslizar es un gesto para responder, no un cajón: vuelve solo a su lugar.
-          onSwipeableOpen={() => swipeRef.current?.close()}
-        >
-          <View className={own ? "items-end" : "items-start"}>{bubble}</View>
-        </ReanimatedSwipeable>
-      )}
+    <Animated.View
+      entering={
+        !reducedMotion && message._animateIn
+          ? FadeInDown.duration(180)
+              .easing(Easing.out(Easing.cubic))
+              .withInitialValues({ opacity: 0, transform: [{ translateY: 10 }] })
+          : undefined
+      }
+      className={`px-3 ${last ? "mb-2" : "mb-0.5"}`}
+    >
+      <View className="relative justify-center">
+        {canSwipe && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              {
+                position: "absolute",
+                [own ? "right" : "left"]: 4,
+              },
+              replyHintStyle,
+            ]}
+          >
+            <View className="w-8 h-8 rounded-full bg-accent-soft items-center justify-center">
+              <Reply size={16} color={accent} />
+            </View>
+          </Animated.View>
+        )}
+        <GestureDetector gesture={pan}>
+          <Animated.View className={own ? "items-end" : "items-start"} style={bubbleTranslate}>
+            {bubble}
+          </Animated.View>
+        </GestureDetector>
+      </View>
 
       {failed && (
         <Typography type="body-xs" className="text-danger text-right mt-0.5">
@@ -217,23 +289,28 @@ function MessageBubble({
           {message.reactions.map((r) => {
             const mine = !!currentUserId && r.user_ids.includes(currentUserId);
             return (
-              <Pressable
+              <Animated.View
                 key={r.emoji}
-                onPress={() => {
-                  haptics.tap();
-                  onToggleReaction(message, r.emoji);
-                }}
-                className={`flex-row items-center gap-1 rounded-full px-2 py-0.5 border ${
-                  mine ? "bg-accent-soft border-accent" : "bg-surface border-border"
-                }`}
+                entering={reducedMotion ? undefined : ZoomIn.springify().damping(18)}
+                exiting={reducedMotion ? undefined : ZoomOut.duration(120)}
               >
-                <Typography type="body-sm">{r.emoji}</Typography>
-                {r.count > 1 && (
-                  <Typography type="body-xs" weight="semibold" className={mine ? "text-accent" : "text-muted"}>
-                    {r.count}
-                  </Typography>
-                )}
-              </Pressable>
+                <AnimatedPressable
+                  scaleTo={0.9}
+                  haptic="tap"
+                  hitSlop={6}
+                  onPress={() => onToggleReaction(message, r.emoji)}
+                  className={`flex-row items-center gap-1 rounded-full px-2 py-0.5 border ${
+                    mine ? "bg-accent-soft border-accent" : "bg-surface border-border"
+                  }`}
+                >
+                  <Typography type="body-sm">{r.emoji}</Typography>
+                  {r.count > 1 && (
+                    <Typography type="body-xs" weight="semibold" className={mine ? "text-accent" : "text-muted"}>
+                      {r.count}
+                    </Typography>
+                  )}
+                </AnimatedPressable>
+              </Animated.View>
             );
           })}
         </View>

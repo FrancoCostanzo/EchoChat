@@ -1,12 +1,25 @@
 import { Image } from "expo-image";
 import { Typography, useThemeColor } from "heroui-native";
-import { Camera, FileText, Image as ImageIcon, Paperclip, Pencil, Reply, SendHorizontal, X } from "lucide-react-native";
+import { Camera, Check, FileText, Image as ImageIcon, Paperclip, Pencil, Reply, SendHorizontal, X } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, TextInput, View, type TextInputInstance, type TextInputSelectionChangeEvent } from "react-native";
-import Animated, { FadeInDown, FadeOutDown, useAnimatedStyle, withSpring } from "react-native-reanimated";
+import { Platform, Pressable, ScrollView, TextInput, View, type TextInputInstance, type TextInputSelectionChangeEvent } from "react-native";
+import Animated, {
+  FadeInDown,
+  FadeOutDown,
+  ZoomIn,
+  ZoomOut,
+  interpolate,
+  useAnimatedKeyboard,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import type { MemberResponse } from "@shared/types/conversation";
 import ActionSheet, { type SheetAction } from "@/components/ActionSheet";
+import AnimatedPressable from "@/components/AnimatedPressable";
 import ConversationAvatar from "@/components/ConversationAvatar";
 import GlassView from "@/components/GlassView";
 import type { UploadFile } from "@/lib/api";
@@ -43,14 +56,16 @@ function mentionQuery(text: string, caret: number): string | null {
 
 /**
  * Composer flotante (SPATIAL_CANVAS.md: FloatingComposer): cápsula de vidrio
- * que sube de elevación con foco, con banda de respuesta/edición arriba y
- * autocompletado de @menciones con los miembros de la conversación.
+ * que sube de elevación con foco, sincronizada con el teclado nativo, con banda
+ * de respuesta/edición arriba y autocompletado de @menciones.
  */
 export default function Composer({
   draft, replyTo, editing, members, currentUserId, bottomInset,
   onCancelContext, onChangeText, onTyping, onSubmit,
 }: Props): JSX.Element {
   const { t } = useTranslation();
+  const reducedMotion = useReducedMotion();
+  const keyboard = useAnimatedKeyboard();
   const [muted, accent, accentForeground, foreground, background] = useThemeColor([
     "muted", "accent", "accent-foreground", "foreground", "background",
   ]);
@@ -61,12 +76,10 @@ export default function Composer({
   const [text, setText] = useState(draft);
   const [caret, setCaret] = useState(draft.length);
   const [focused, setFocused] = useState(false);
+  const focusProgress = useSharedValue(0);
   const typingRef = useRef(false);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Al entrar en modo edición se carga el texto original; al salir, vuelve el
-  // borrador. Se ajusta durante el render (patrón "prop anterior" de React) y
-  // no en un efecto, para no pintar un cuadro con el texto viejo.
   const [prevEditing, setPrevEditing] = useState(editing);
   if (editing !== prevEditing) {
     setPrevEditing(editing);
@@ -74,6 +87,10 @@ export default function Composer({
     setText(next);
     setCaret(next.length);
   }
+
+  useEffect(() => {
+    focusProgress.set(reducedMotion ? withTiming(focused ? 1 : 0, { duration: 1 }) : withSpring(focused ? 1 : 0, { damping: 18, stiffness: 260 }));
+  }, [focused, reducedMotion, focusProgress]);
 
   useEffect(() => {
     if (editing || replyTo) inputRef.current?.focus();
@@ -134,12 +151,14 @@ export default function Composer({
     try {
       const picked = await pick();
       if (!picked.length) return;
+      haptics.light();
       setFiles((prev) => {
         const next = [...prev, ...picked];
         if (next.length > MAX_ATTACHMENTS) setAttachError(t("attach.tooMany", { count: MAX_ATTACHMENTS }));
         return next.slice(0, MAX_ATTACHMENTS);
       });
     } catch (err) {
+      haptics.error();
       setAttachError(err instanceof PermissionError ? t("attach.cameraDenied") : t("attach.pickError"));
     }
   };
@@ -158,7 +177,7 @@ export default function Composer({
   const submit = () => {
     const value = text.trim();
     if (!value && !files.length) return;
-    haptics.tap();
+    haptics.light();
     stopTyping();
     onSubmit(value, files);
     setText("");
@@ -168,17 +187,46 @@ export default function Composer({
   };
 
   const elevation = useAnimatedStyle(() => ({
-    transform: [{ translateY: withSpring(focused ? -2 : 0, { damping: 18 }) }],
+    transform: [{ translateY: -focusProgress.get() * 2 }],
   }));
+
+  // Al abrirse el teclado colapsa el safe-area inferior para no dejar un hueco
+  // muerto de ~40px arriba del teclado en iPhones con Face ID o Android con gestos.
+  const containerPadding = useAnimatedStyle(() => {
+    const kh = keyboard.height.get();
+    const inset = Platform.OS === "ios"
+      ? interpolate(kh, [0, 80], [bottomInset + 8, 8], "clamp")
+      : kh > 20
+        ? 8
+        : bottomInset + 8;
+    return { paddingBottom: inset };
+  }, [bottomInset]);
 
   const context = editing ?? replyTo;
   const canSend = !!text.trim() || (!editing && files.length > 0);
+  const sendScale = useSharedValue(canSend ? 1 : 0.92);
+
+  useEffect(() => {
+    sendScale.set(
+      reducedMotion
+        ? withTiming(canSend ? 1 : 0.92, { duration: 1 })
+        : withSpring(canSend ? 1 : 0.92, { damping: 16, stiffness: 360 }),
+    );
+  }, [canSend, reducedMotion, sendScale]);
+
+  const sendBtnStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: sendScale.get() }],
+  }));
 
   return (
-    <View className="px-3 pt-1" style={{ paddingBottom: bottomInset + 8 }}>
+    <Animated.View className="px-3 pt-1" style={containerPadding}>
       {suggestions.length > 0 && (
-        <Animated.View entering={FadeInDown.duration(160)} exiting={FadeOutDown.duration(120)} className="mb-2">
-          <GlassView className="rounded-3xl py-1 shadow-overlay">
+        <Animated.View
+          entering={reducedMotion ? undefined : FadeInDown.duration(160)}
+          exiting={reducedMotion ? undefined : FadeOutDown.duration(120)}
+          className="mb-2"
+        >
+          <GlassView shadow="overlay" outerClassName="rounded-3xl" className="rounded-3xl py-1">
             {suggestions.map((m) => {
               const name = m.display_name || m.username || "";
               return (
@@ -202,9 +250,17 @@ export default function Composer({
       )}
 
       <Animated.View style={elevation}>
-        <GlassView className={`rounded-[26px] ${focused ? "shadow-overlay border-accent/40" : "shadow-surface"}`}>
+        <GlassView
+          shadow={focused ? "overlay" : "surface"}
+          outerClassName="rounded-[26px]"
+          className={`rounded-[26px] ${focused ? "border-accent/40" : ""}`}
+        >
           {context && (
-            <Animated.View entering={FadeInDown.duration(160)} className="flex-row items-center gap-2 mx-2 mt-2 rounded-2xl bg-surface-secondary px-3 py-2">
+            <Animated.View
+              entering={reducedMotion ? undefined : FadeInDown.duration(160)}
+              exiting={reducedMotion ? undefined : FadeOutDown.duration(120)}
+              className="flex-row items-center gap-2 mx-2 mt-2 rounded-2xl bg-surface-secondary px-3 py-2"
+            >
               {editing ? <Pencil size={16} color={accent} /> : <Reply size={16} color={accent} />}
               <View className="flex-1 border-l-2 border-accent pl-2">
                 <Typography type="body-xs" weight="bold" className="text-accent" truncate>
@@ -216,7 +272,9 @@ export default function Composer({
                   {messageSummary(context.type, context.body, t)}
                 </Typography>
               </View>
-              <Pressable
+              <AnimatedPressable
+                scaleTo={0.88}
+                haptic="tap"
                 hitSlop={10}
                 onPress={() => {
                   if (editing) stopTyping();
@@ -225,14 +283,18 @@ export default function Composer({
                 accessibilityLabel={t("common.cancel")}
               >
                 <X size={18} color={muted} />
-              </Pressable>
+              </AnimatedPressable>
             </Animated.View>
           )}
 
           {files.length > 0 && !editing && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 px-2 pt-2">
               {files.map((f, index) => (
-                <View key={`${f.uri}-${index}`}>
+                <Animated.View
+                  key={`${f.uri}-${index}`}
+                  entering={reducedMotion ? undefined : ZoomIn.duration(150)}
+                  exiting={reducedMotion ? undefined : ZoomOut.duration(120)}
+                >
                   {f.mimeType.startsWith("image/") ? (
                     <Image source={{ uri: f.uri }} style={{ width: 64, height: 64, borderRadius: 14 }} contentFit="cover" />
                   ) : (
@@ -248,37 +310,41 @@ export default function Composer({
                       </View>
                     </View>
                   )}
-                  <Pressable
+                  <AnimatedPressable
+                    scaleTo={0.85}
+                    haptic="tap"
                     onPress={() => setFiles((prev) => prev.filter((_, i) => i !== index))}
                     hitSlop={8}
                     className="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-foreground items-center justify-center"
                     accessibilityLabel={t("attach.remove")}
                   >
                     <X size={14} color={background} />
-                  </Pressable>
-                </View>
+                  </AnimatedPressable>
+                </Animated.View>
               ))}
             </ScrollView>
           )}
           {attachError && (
-            <Typography type="body-xs" className="text-danger px-4 pt-2">
-              {attachError}
-            </Typography>
+            <Animated.View entering={reducedMotion ? undefined : FadeInDown.duration(140)} exiting={reducedMotion ? undefined : FadeOutDown.duration(110)}>
+              <Typography type="body-xs" className="text-danger px-4 pt-2">
+                {attachError}
+              </Typography>
+            </Animated.View>
           )}
 
           <View className="flex-row items-end gap-1 pl-1.5 pr-1.5 py-1.5">
             {!editing && (
-              <Pressable
-                onPress={() => {
-                  haptics.tap();
-                  setSheetOpen(true);
-                }}
+              <AnimatedPressable
+                scaleTo={0.9}
+                haptic="tap"
+                onPress={() => setSheetOpen(true)}
+                hitSlop={6}
                 className="w-10 h-10 rounded-full items-center justify-center active:bg-surface-secondary"
                 accessibilityRole="button"
                 accessibilityLabel={t("attach.title")}
               >
                 <Paperclip size={21} color={muted} />
-              </Pressable>
+              </AnimatedPressable>
             )}
             <TextInput
               ref={inputRef}
@@ -293,20 +359,28 @@ export default function Composer({
               className="flex-1 font-normal text-[16px] leading-[22px] text-foreground py-2 max-h-36"
               accessibilityLabel={t("chat.placeholder")}
             />
-            <Pressable
-              onPress={submit}
-              disabled={!canSend}
-              accessibilityRole="button"
-              accessibilityLabel={editing ? t("chat.saveEdit") : t("chat.send")}
-              className={`w-10 h-10 rounded-full items-center justify-center ${canSend ? "bg-accent shadow-overlay" : "bg-default"}`}
-            >
-              <SendHorizontal size={19} color={canSend ? accentForeground : muted} />
-            </Pressable>
+            <Animated.View style={sendBtnStyle}>
+              <AnimatedPressable
+                scaleTo={0.88}
+                onPress={submit}
+                disabled={!canSend}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={editing ? t("chat.saveEdit") : t("chat.send")}
+                className={`w-10 h-10 rounded-full items-center justify-center ${canSend ? "bg-accent shadow-surface" : "bg-default"}`}
+              >
+                {editing ? (
+                  <Check size={20} color={canSend ? accentForeground : muted} />
+                ) : (
+                  <SendHorizontal size={19} color={canSend ? accentForeground : muted} />
+                )}
+              </AnimatedPressable>
+            </Animated.View>
           </View>
         </GlassView>
       </Animated.View>
 
       <ActionSheet visible={sheetOpen} title={t("attach.title")} actions={attachActions} onClose={() => setSheetOpen(false)} />
-    </View>
+    </Animated.View>
   );
 }

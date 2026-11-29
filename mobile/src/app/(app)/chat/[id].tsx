@@ -1,13 +1,23 @@
+import { FlashList, type FlashListRef } from "@shopify/flash-list";
+import { BlurTargetView } from "expo-blur";
 import { router, useLocalSearchParams } from "expo-router";
 import { Spinner, Typography, useThemeColor } from "heroui-native";
 import { ChevronDown, ChevronLeft, Pin } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { Platform, Pressable, View } from "react-native";
+import Animated, {
+  FadeInDown,
+  FadeOutDown,
+  ZoomIn,
+  ZoomOut,
+  useAnimatedKeyboard,
+  useAnimatedStyle,
+  useReducedMotion,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { MemberResponse } from "@shared/types/conversation";
-import type { UploadFile } from "@/lib/api";
+import AnimatedPressable from "@/components/AnimatedPressable";
 import CanvasBackground from "@/components/CanvasBackground";
 import Composer from "@/components/chat/Composer";
 import DaySeparator from "@/components/chat/DaySeparator";
@@ -16,14 +26,14 @@ import MessageBubble, { type BubbleRect } from "@/components/chat/MessageBubble"
 import TypingIndicator from "@/components/chat/TypingIndicator";
 import ConversationAvatar from "@/components/ConversationAvatar";
 import GlassView from "@/components/GlassView";
+import Shimmer from "@/components/Shimmer";
+import type { UploadFile } from "@/lib/api";
 import { conversationAvatarUrl, conversationName, messageSummary } from "@/lib/conversationDisplay";
 import { dayKey, formatDaySeparator } from "@/lib/dates";
 import { haptics } from "@/lib/haptics";
 import { useAuthStore } from "@/stores/authStore";
 import { useChatStore, type ChatMessage } from "@/stores/chatStore";
 
-// Referencias fijas para los "vacíos": un `?? []` dentro de un selector de
-// Zustand crea un array nuevo en cada lectura y React entra en bucle infinito.
 const EMPTY: ChatMessage[] = [];
 const NO_MEMBERS: MemberResponse[] = [];
 /** Mensajes del mismo autor con menos de esta separación se agrupan en una racha. */
@@ -33,12 +43,31 @@ type Row =
   | { kind: "message"; key: string; message: ChatMessage; first: boolean; last: boolean }
   | { kind: "day"; key: string; label: string };
 
+function ChatSkeleton(): JSX.Element {
+  const widths = ["62%", "48%", "74%", "54%", "68%", "44%"] as const;
+  return (
+    <View className="flex-1 justify-end gap-3 px-4 pb-4">
+      {widths.map((w, i) => {
+        const own = i % 3 === 1;
+        return (
+          <View key={i} className={own ? "items-end" : "items-start"}>
+            <Shimmer className="h-11 rounded-3xl" style={{ width: w }} />
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 export default function ChatScreen(): JSX.Element {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, i18n } = useTranslation();
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
+  const keyboard = useAnimatedKeyboard();
   const [foreground, accent] = useThemeColor(["foreground", "accent"]);
-  const listRef = useRef<FlatList<Row>>(null);
+  const listRef = useRef<FlashListRef<Row>>(null);
+  const blurTargetRef = useRef<ComponentRef<typeof View>>(null);
 
   const userId = useAuthStore((s) => s.user?.id ?? null);
   const conversation = useChatStore((s) => s.conversations.find((c) => c.id === id));
@@ -61,10 +90,17 @@ export default function ChatScreen(): JSX.Element {
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [editing, setEditing] = useState<ChatMessage | null>(null);
   const [showJump, setShowJump] = useState(false);
+  const scrollOffsetRef = useRef(0);
 
   const isDirect = conversation?.type === "direct";
 
-  // Cada `id` es una pantalla nueva del stack, así que `loading` arranca en true sin resetearlo acá.
+  // En Android, AndroidManifest.xml ya aplica `adjustResize`; aplicar además
+  // paddingBottom provocaría doble redimensionado. En iOS sincronizamos frame a
+  // frame con `useAnimatedKeyboard()`.
+  const keyboardContainerStyle = useAnimatedStyle(() => ({
+    paddingBottom: Platform.OS === "ios" ? keyboard.height.get() : 0,
+  }));
+
   useEffect(() => {
     openConversation(id)
       .catch(() => setLoadError(true))
@@ -89,7 +125,7 @@ export default function ChatScreen(): JSX.Element {
         other.sender_id === m.sender_id &&
         dayKey(other.sent_at) === dayKey(m.sent_at) &&
         Math.abs(new Date(other.sent_at ?? 0).getTime() - new Date(m.sent_at ?? 0).getTime()) < GROUP_GAP_MS;
-      out.push({ kind: "message", key: m._localId ?? m.id, message: m, first: !sameAs(older), last: !sameAs(newer) });
+      out.push({ kind: "message", key: m._stableKey ?? m.id, message: m, first: !sameAs(older), last: !sameAs(newer) });
       if (!older || dayKey(older.sent_at) !== dayKey(m.sent_at)) {
         out.push({ kind: "day", key: `day-${dayKey(m.sent_at)}`, label: formatDaySeparator(m.sent_at, t, i18n.language) });
       }
@@ -118,6 +154,7 @@ export default function ChatScreen(): JSX.Element {
     try {
       await action();
     } catch {
+      haptics.error();
       setActionError(true);
     }
   }, []);
@@ -130,8 +167,11 @@ export default function ChatScreen(): JSX.Element {
     (m: ChatMessage, emoji: string) => void run(() => toggleReaction(m, emoji)),
     [run, toggleReaction],
   );
-  const handleLongPress = useCallback((message: ChatMessage, rect: BubbleRect) => setSelected({ message, rect }), []);
-  // Estables: el composer limpia el "escribiendo" al desmontar según estas referencias.
+  const handleLongPress = useCallback((message: ChatMessage, rect: BubbleRect) => {
+    blurTargetRef.current?.measureInWindow((_x, y) => {
+      setSelected({ message, rect: { ...rect, y: rect.y - y } });
+    });
+  }, []);
   const handleTyping = useCallback((typing: boolean) => emitTyping(id, typing), [emitTyping, id]);
   const handleDraft = useCallback((text: string) => setDraft(id, text), [setDraft, id]);
   const handleRetry = useCallback((m: ChatMessage) => {
@@ -147,52 +187,62 @@ export default function ChatScreen(): JSX.Element {
     }
     const reply = replyTo;
     setReplyTo(null);
-    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    if (scrollOffsetRef.current > 24) {
+      listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    }
     void sendMessage(id, text, files, reply);
   };
 
-  const renderItem = ({ item }: { item: Row }) => {
-    if (item.kind === "day") return <DaySeparator label={item.label} />;
-    const m = item.message;
-    if (m.type === "system") {
+  const renderItem = useCallback(
+    ({ item }: { item: Row }) => {
+      if (item.kind === "day") return <DaySeparator label={item.label} />;
+      const m = item.message;
+      if (m.type === "system") {
+        return (
+          <View className="items-center my-2 px-8">
+            <Typography type="body-xs" color="muted" align="center">
+              {m.body || t("messageTypes.system")}
+            </Typography>
+          </View>
+        );
+      }
       return (
-        <View className="items-center my-2 px-8">
-          <Typography type="body-xs" color="muted" align="center">
-            {m.body || t("messageTypes.system")}
-          </Typography>
-        </View>
+        <MessageBubble
+          message={m}
+          own={m.sender_id === userId}
+          currentUserId={userId}
+          first={item.first}
+          last={item.last}
+          showSender={!isDirect}
+          onLongPress={handleLongPress}
+          onReply={handleReply}
+          onToggleReaction={handleReaction}
+          onRetry={handleRetry}
+        />
       );
-    }
-    return (
-      <MessageBubble
-        message={m}
-        own={m.sender_id === userId}
-        currentUserId={userId}
-        first={item.first}
-        last={item.last}
-        showSender={!isDirect}
-        onLongPress={handleLongPress}
-        onReply={handleReply}
-        onToggleReaction={handleReaction}
-        onRetry={handleRetry}
-      />
-    );
-  };
+    },
+    [userId, isDirect, handleLongPress, handleReply, handleReaction, handleRetry, t],
+  );
 
   return (
     <CanvasBackground>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} className="flex-1">
+      <BlurTargetView ref={blurTargetRef} style={{ flex: 1 }}>
+        <Animated.View style={keyboardContainerStyle} className="flex-1">
         <GlassView className="border-x-0 border-t-0" style={{ paddingTop: insets.top }}>
           <View className="flex-row items-center gap-2 px-2 py-2">
-            <Pressable
+            <AnimatedPressable
+              scaleTo={0.9}
+              haptic="tap"
               onPress={() => router.back()}
               hitSlop={8}
               className="w-10 h-10 items-center justify-center rounded-full active:bg-surface-secondary"
               accessibilityLabel={t("chat.back")}
             >
               <ChevronLeft size={26} color={foreground} />
-            </Pressable>
-            <Pressable
+            </AnimatedPressable>
+            <AnimatedPressable
+              scaleTo={0.98}
+              haptic="tap"
               onPress={() => router.push({ pathname: "/conversation/[id]", params: { id } })}
               className="flex-1 flex-row items-center gap-2 rounded-2xl py-1 pr-2 active:bg-surface-secondary"
               accessibilityRole="button"
@@ -207,7 +257,7 @@ export default function ChatScreen(): JSX.Element {
                 />
               )}
               <View className="flex-1">
-                <Typography className="font-display text-[18px] text-foreground" truncate>
+                <Typography className="font-display tracking-tight text-[18px] text-foreground" truncate>
                   {name}
                 </Typography>
                 {subtitle ? (
@@ -216,11 +266,15 @@ export default function ChatScreen(): JSX.Element {
                   </Typography>
                 ) : null}
               </View>
-            </Pressable>
+            </AnimatedPressable>
           </View>
 
           {pinned && (
-            <View className="flex-row items-center gap-2 mx-3 mb-2 rounded-2xl bg-surface-secondary px-3 py-2">
+            <Animated.View
+              entering={reducedMotion ? undefined : FadeInDown.duration(160)}
+              exiting={reducedMotion ? undefined : FadeOutDown.duration(120)}
+              className="flex-row items-center gap-2 mx-3 mb-2 rounded-2xl bg-surface-secondary px-3 py-2"
+            >
               <Pin size={14} color={accent} />
               <View className="flex-1">
                 <Typography type="body-xs" weight="bold" className="text-accent">
@@ -230,31 +284,32 @@ export default function ChatScreen(): JSX.Element {
                   {messageSummary(pinned.type, pinned.body, t)}
                 </Typography>
               </View>
-            </View>
+            </Animated.View>
           )}
         </GlassView>
 
         {loading && messages.length === 0 ? (
-          <View className="flex-1 items-center justify-center">
-            <Spinner />
-          </View>
+          <ChatSkeleton />
         ) : (
           <View className="flex-1">
-            <FlatList
+            <FlashList
               ref={listRef}
               data={rows}
               inverted
               keyExtractor={(row) => row.key}
+              getItemType={(row) => row.kind}
               renderItem={renderItem}
               onEndReached={() => void loadOlder(id).catch(() => {})}
               onEndReachedThreshold={0.4}
-              onScroll={(e) => setShowJump(e.nativeEvent.contentOffset.y > 600)}
+              onScroll={(e) => {
+                const y = e.nativeEvent.contentOffset.y;
+                scrollOffsetRef.current = y;
+                setShowJump(y > 600);
+              }}
               scrollEventThrottle={64}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="interactive"
-              contentContainerStyle={{ paddingTop: 8, paddingBottom: 8, flexGrow: 1 }}
-              initialNumToRender={20}
-              windowSize={11}
+              contentContainerStyle={{ paddingTop: 8, paddingBottom: 8 }}
               ListHeaderComponent={typingNames.length ? <TypingIndicator label={isDirect ? null : typingNames[0]} /> : undefined}
               ListFooterComponent={
                 loadingOlder ? (
@@ -266,8 +321,7 @@ export default function ChatScreen(): JSX.Element {
                 ) : undefined
               }
               ListEmptyComponent={
-                // En una lista invertida el contenido vacío también se dibuja al revés.
-                <View className="flex-1 items-center justify-center px-8" style={{ transform: [{ scaleY: -1 }] }}>
+                <View className="flex-1 items-center justify-center px-8 py-24" style={{ transform: [{ scaleY: -1 }] }}>
                   <Typography color="muted" align="center">
                     {loadError ? t("chat.loadError") : t("chat.empty")}
                   </Typography>
@@ -276,29 +330,34 @@ export default function ChatScreen(): JSX.Element {
             />
 
             {showJump && (
-              <Animated.View entering={FadeIn} exiting={FadeOut} className="absolute right-4 bottom-3">
-                <Pressable
-                  onPress={() => {
-                    haptics.tap();
-                    listRef.current?.scrollToOffset({ offset: 0, animated: true });
-                  }}
+              <Animated.View
+                entering={reducedMotion ? undefined : ZoomIn.springify().damping(18)}
+                exiting={reducedMotion ? undefined : ZoomOut.duration(130)}
+                className="absolute right-4 bottom-3"
+              >
+                <AnimatedPressable
+                  scaleTo={0.9}
+                  haptic="tap"
+                  onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
                   accessibilityLabel={t("chat.jumpToLatest")}
                 >
-                  <GlassView className="w-11 h-11 rounded-full items-center justify-center shadow-overlay">
+                  <GlassView shadow="overlay" outerClassName="rounded-full" className="w-11 h-11 rounded-full items-center justify-center">
                     <ChevronDown size={22} color={foreground} />
                   </GlassView>
-                </Pressable>
+                </AnimatedPressable>
               </Animated.View>
             )}
           </View>
         )}
 
         {actionError && (
-          <Pressable onPress={() => setActionError(false)} className="mx-4 mb-1 rounded-xl bg-danger-soft px-3 py-2">
-            <Typography type="body-sm" className="text-danger">
-              {t("chat.actionError")}
-            </Typography>
-          </Pressable>
+          <Animated.View entering={reducedMotion ? undefined : FadeInDown.duration(150)} exiting={reducedMotion ? undefined : FadeOutDown.duration(120)}>
+            <Pressable onPress={() => setActionError(false)} className="mx-4 mb-1 rounded-xl bg-danger-soft px-3 py-2">
+              <Typography type="body-sm" className="text-danger">
+                {t("chat.actionError")}
+              </Typography>
+            </Pressable>
+          </Animated.View>
         )}
 
         <Composer
@@ -316,12 +375,14 @@ export default function ChatScreen(): JSX.Element {
           onTyping={handleTyping}
           onSubmit={submit}
         />
-      </KeyboardAvoidingView>
+        </Animated.View>
+      </BlurTargetView>
 
       <MessageActions
         target={selected}
         own={!!selected && selected.message.sender_id === userId}
         currentUserId={userId}
+        blurTarget={blurTargetRef}
         onClose={() => setSelected(null)}
         onReply={handleReply}
         onEdit={(m) => {

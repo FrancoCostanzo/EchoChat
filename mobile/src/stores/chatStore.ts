@@ -18,6 +18,10 @@ import { getSocket } from "@/lib/socket";
 /** Un mensaje en pantalla. Los que todavía no confirmó el servidor llevan `_status`. */
 export type ChatMessage = MessageResponse & {
   _localId?: string;
+  /** Key estable que sobrevive al cambio `_localId` → `id` real sin desmontar la burbuja. */
+  _stableKey?: string;
+  /** True sólo para mensajes recién enviados o llegados por socket (habilita entrada suave). */
+  _animateIn?: boolean;
   _status?: "sending" | "failed";
   /** Archivos elegidos en el teléfono que este mensaje temporal todavía está subiendo. */
   _localFiles?: UploadFile[];
@@ -183,11 +187,13 @@ export const useChatStore = create<ChatState>()((set, get) => {
       });
       set((s) => {
         const list = s.messages[conversationId] ?? [];
-        // Si el socket ya trajo el real, sólo se saca el temporal.
-        const already = list.some((m) => m.id === data.id);
-        const next = already
-          ? list.filter((m) => m._localId !== localId)
-          : list.map((m) => (m._localId === localId ? (data as ChatMessage) : m));
+        const existing = list.find((m) => m.id === data.id);
+        // Si el socket ya reconcilió el mensaje real, conservar su `_stableKey`.
+        const next = existing
+          ? list
+              .filter((m) => m._localId !== localId)
+              .map((m) => (m.id === data.id ? { ...(data as ChatMessage), _stableKey: existing._stableKey ?? localId } : m))
+          : list.map((m) => (m._localId === localId ? { ...(data as ChatMessage), _stableKey: localId } : m));
         return { messages: { ...s.messages, [conversationId]: next } };
       });
       bumpConversation(data, 0);
@@ -292,6 +298,8 @@ export const useChatStore = create<ChatState>()((set, get) => {
       const temp = {
         id: localId,
         _localId: localId,
+        _stableKey: localId,
+        _animateIn: true,
         _status: "sending",
         _localFiles: files.length ? files : undefined,
         _progress: files.length ? 0 : undefined,
@@ -443,7 +451,34 @@ export const useChatStore = create<ChatState>()((set, get) => {
         set((s) => {
           const list = s.messages[message.conversation_id];
           if (!list) return {};
-          return { messages: { ...s.messages, [message.conversation_id]: upsert(list, message) } };
+          // Si es un mensaje propio recién enviado que todavía espera respuesta HTTP,
+          // reconciliarlo en su lugar conservando `_stableKey` (sin duplicar ni parpadear).
+          if (isOwn && !list.some((m) => m.id === message.id)) {
+            const pendingIdx = list.findIndex(
+              (m) =>
+                m._localId &&
+                m._status === "sending" &&
+                m.type === message.type &&
+                (m.type === "media" || (m.body ?? "") === (message.body ?? "")),
+            );
+            if (pendingIdx !== -1) {
+              const stableKey = list[pendingIdx]._stableKey ?? list[pendingIdx]._localId;
+              return {
+                messages: {
+                  ...s.messages,
+                  [message.conversation_id]: list.map((m, idx) =>
+                    idx === pendingIdx ? { ...message, _stableKey: stableKey } : m,
+                  ),
+                },
+              };
+            }
+          }
+          return {
+            messages: {
+              ...s.messages,
+              [message.conversation_id]: upsert(list, { ...message, _animateIn: true }),
+            },
+          };
         });
         bumpConversation(message, isActive || isOwn ? 0 : 1);
 

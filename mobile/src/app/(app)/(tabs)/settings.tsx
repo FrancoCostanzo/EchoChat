@@ -2,8 +2,7 @@ import { Button, Typography, useThemeColor } from "heroui-native";
 import { Check } from "lucide-react-native";
 import { useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, View } from "react-native";
-import CanvasBackground from "@/components/CanvasBackground";
+import { Alert, Pressable, ScrollView, View } from "react-native";
 import CanvasPanel from "@/components/CanvasPanel";
 import ConversationAvatar from "@/components/ConversationAvatar";
 import { useTabBarSpace } from "@/components/FloatingTabBar";
@@ -78,13 +77,13 @@ export default function SettingsScreen(): JSX.Element {
   const name = user?.display_name || user?.username || "";
 
   return (
-    <CanvasBackground>
+    <View className="flex-1">
       <ScreenHeader title={t("tabs.settings")} />
       <ScrollView contentContainerClassName="px-4 gap-6" contentContainerStyle={{ paddingBottom: tabSpace }}>
         <CanvasPanel className="flex-row items-center gap-4 p-4">
           <ConversationAvatar name={name} url={user?.avatar_url ?? null} size="lg" presence={user?.presence} />
           <View className="flex-1 gap-0.5">
-            <Typography className="font-display text-xl text-foreground" truncate>
+            <Typography className="font-display tracking-tight text-xl text-foreground" truncate>
               {name}
             </Typography>
             <Typography type="body-sm" color="muted" truncate>
@@ -95,7 +94,7 @@ export default function SettingsScreen(): JSX.Element {
         </CanvasPanel>
 
         <Section title={t("settings.presence")}>
-          <CanvasPanel className="overflow-hidden py-1">
+          <CanvasPanel clip className="py-1">
             {PRESENCES.map((p) => {
               const active = (user?.presence ?? "online") === p.value;
               return (
@@ -177,10 +176,19 @@ export default function SettingsScreen(): JSX.Element {
           </CanvasPanel>
         </Section>
 
-        <Button variant="danger-soft" onPress={logout}>
+        <Button
+          variant="danger-soft"
+          onPress={() => {
+            haptics.tap();
+            Alert.alert(t("chats.logoutConfirmTitle"), t("chats.logoutConfirmBody"), [
+              { text: t("common.cancel"), style: "cancel" },
+              { text: t("chats.logout"), style: "destructive", onPress: () => void logout() },
+            ]);
+          }}
+        >
           {t("chats.logout")}
         </Button>
       </ScrollView>
-    </CanvasBackground>
+    </View>
   );
 }

@@ -1,11 +1,22 @@
 import { Image } from "expo-image";
 import { Spinner, Typography, useThemeColor } from "heroui-native";
 import { Download, FileText, Film, X } from "lucide-react-native";
-import { memo, useState, type JSX } from "react";
+import { memo, useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { Linking, Modal, Pressable, StatusBar, View } from "react-native";
+import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import Animated, {
+  interpolate,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { MessageAttachment } from "@shared/types/message";
+import AnimatedPressable from "@/components/AnimatedPressable";
+import Shimmer from "@/components/Shimmer";
 import type { UploadFile } from "@/lib/api";
 import { formatBytes, resolveStorageUrl, useStorageUrl } from "@/lib/storage";
 
@@ -40,49 +51,152 @@ export const StickerView = memo(function StickerView({ sticker }: { sticker: Mes
       {src ? (
         <Image source={{ uri: src }} style={{ width: "100%", height: "100%" }} contentFit="contain" autoplay accessibilityLabel={sticker.alt ?? "Sticker"} />
       ) : (
-        <View className="flex-1 items-center justify-center">
-          <Spinner size="sm" />
-        </View>
+        <Shimmer className="flex-1 rounded-2xl" />
       )}
     </View>
   );
 });
 
+const ZOOM_SPRING = { damping: 20, stiffness: 280 };
+
 function ImageViewer({ attachment, onClose }: { attachment: MessageAttachment | null; onClose: () => void }): JSX.Element {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const url = useStorageUrl(attachment?.id);
+
+  const scale = useSharedValue(1);
+  const savedScale = useSharedValue(1);
+  const tx = useSharedValue(0);
+  const ty = useSharedValue(0);
+  const savedTx = useSharedValue(0);
+  const savedTy = useSharedValue(0);
+
+  useEffect(() => {
+    if (attachment) {
+      scale.set(1);
+      savedScale.set(1);
+      tx.set(0);
+      ty.set(0);
+      savedTx.set(0);
+      savedTy.set(0);
+    }
+  }, [attachment, scale, savedScale, tx, ty, savedTx, savedTy]);
+
+  const pinch = Gesture.Pinch()
+    .onUpdate((e) => {
+      scale.set(Math.min(4, Math.max(0.85, savedScale.get() * e.scale)));
+    })
+    .onEnd(() => {
+      if (scale.get() <= 1.05) {
+        scale.set(withSpring(1, ZOOM_SPRING));
+        savedScale.set(1);
+        tx.set(withSpring(0, ZOOM_SPRING));
+        ty.set(withSpring(0, ZOOM_SPRING));
+        savedTx.set(0);
+        savedTy.set(0);
+      } else {
+        savedScale.set(scale.get());
+      }
+    });
+
+  const pan = Gesture.Pan()
+    .onUpdate((e) => {
+      if (savedScale.get() > 1.05) {
+        tx.set(savedTx.get() + e.translationX);
+        ty.set(savedTy.get() + e.translationY);
+      } else {
+        // Sin zoom: arrastrar hacia abajo cierra el visor suavemente.
+        ty.set(Math.max(0, e.translationY));
+      }
+    })
+    .onEnd((e) => {
+      if (savedScale.get() > 1.05) {
+        savedTx.set(tx.get());
+        savedTy.set(ty.get());
+      } else if (e.translationY > 110 || e.velocityY > 700) {
+        ty.set(
+          withTiming(500, { duration: 180 }, (finished) => {
+            if (finished) runOnJS(onClose)();
+          }),
+        );
+      } else {
+        ty.set(withSpring(0, ZOOM_SPRING));
+      }
+    });
+
+  const doubleTap = Gesture.Tap()
+    .numberOfTaps(2)
+    .onEnd(() => {
+      if (savedScale.get() > 1.1) {
+        scale.set(withSpring(1, ZOOM_SPRING));
+        savedScale.set(1);
+        tx.set(withSpring(0, ZOOM_SPRING));
+        ty.set(withSpring(0, ZOOM_SPRING));
+        savedTx.set(0);
+        savedTy.set(0);
+      } else {
+        scale.set(withSpring(2.5, ZOOM_SPRING));
+        savedScale.set(2.5);
+      }
+    });
+
+  const gesture = Gesture.Simultaneous(pinch, Gesture.Race(doubleTap, pan));
+
+  const imageStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: tx.get() }, { translateY: ty.get() }, { scale: scale.get() }],
+  }));
+
+  const backdropStyle = useAnimatedStyle(() => ({
+    opacity: savedScale.get() <= 1.05 ? interpolate(ty.get(), [0, 260], [1, 0.2], "clamp") : 1,
+  }));
+
   return (
     <Modal visible={!!attachment} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <StatusBar barStyle="light-content" />
-      <View className="flex-1 bg-black">
-        {url ? (
-          <Image source={{ uri: url }} style={{ flex: 1 }} contentFit="contain" transition={150} />
-        ) : (
-          <View className="flex-1 items-center justify-center">
-            <Spinner />
-          </View>
-        )}
-        <View className="absolute left-0 right-0 flex-row justify-between px-4" style={{ top: insets.top + 8 }}>
-          <Pressable onPress={onClose} hitSlop={10} className="w-10 h-10 rounded-full bg-black/50 items-center justify-center" accessibilityLabel="Close">
-            <X size={22} color="#fff" />
-          </Pressable>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <Animated.View className="flex-1 bg-black" style={backdropStyle}>
           {url ? (
-            <Pressable
-              onPress={() => void Linking.openURL(url).catch(() => {})}
+            <GestureDetector gesture={gesture}>
+              <Animated.View style={[{ flex: 1 }, imageStyle]}>
+                <Image source={{ uri: url }} style={{ flex: 1 }} contentFit="contain" transition={150} />
+              </Animated.View>
+            </GestureDetector>
+          ) : (
+            <View className="flex-1 items-center justify-center">
+              <Spinner />
+            </View>
+          )}
+          <View className="absolute left-0 right-0 flex-row justify-between px-4" style={{ top: insets.top + 8 }}>
+            <AnimatedPressable
+              scaleTo={0.9}
+              haptic="tap"
+              onPress={onClose}
               hitSlop={10}
-              className="w-10 h-10 rounded-full bg-black/50 items-center justify-center"
-              accessibilityLabel="Download"
+              className="w-10 h-10 rounded-full bg-black/55 items-center justify-center"
+              accessibilityLabel={t("common.close")}
             >
-              <Download size={20} color="#fff" />
-            </Pressable>
+              <X size={22} color="#fff" />
+            </AnimatedPressable>
+            {url ? (
+              <AnimatedPressable
+                scaleTo={0.9}
+                haptic="tap"
+                onPress={() => void Linking.openURL(url).catch(() => {})}
+                hitSlop={10}
+                className="w-10 h-10 rounded-full bg-black/55 items-center justify-center"
+                accessibilityLabel={t("common.download")}
+              >
+                <Download size={20} color="#fff" />
+              </AnimatedPressable>
+            ) : null}
+          </View>
+          {attachment?.original_filename ? (
+            <Typography type="body-sm" className="absolute left-0 right-0 text-center text-white/80 px-6" style={{ bottom: insets.bottom + 16 }} truncate>
+              {attachment.original_filename}
+            </Typography>
           ) : null}
-        </View>
-        {attachment?.original_filename ? (
-          <Typography type="body-sm" className="absolute left-0 right-0 text-center text-white/80 px-6" style={{ bottom: insets.bottom + 16 }} truncate>
-            {attachment.original_filename}
-          </Typography>
-        ) : null}
-      </View>
+        </Animated.View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -92,9 +206,13 @@ function ImageTile({ attachment, single, onOpen }: { attachment: MessageAttachme
   const ratio = attachment.image_width && attachment.image_height ? attachment.image_width / attachment.image_height : 4 / 3;
   const style = single ? { width: 240, height: Math.min(320, Math.max(140, 240 / ratio)) } : { width: 118, height: 118 };
   return (
-    <Pressable onPress={onOpen} className="overflow-hidden rounded-2xl bg-black/10" style={style}>
-      {url ? <Image source={{ uri: url }} style={{ width: "100%", height: "100%" }} contentFit="cover" transition={150} /> : null}
-    </Pressable>
+    <AnimatedPressable scaleTo={0.97} onPress={onOpen} className="overflow-hidden rounded-2xl" style={style}>
+      {url ? (
+        <Image source={{ uri: url }} style={{ width: "100%", height: "100%" }} contentFit="cover" transition={150} />
+      ) : (
+        <Shimmer className="flex-1 rounded-2xl" />
+      )}
+    </AnimatedPressable>
   );
 }
 

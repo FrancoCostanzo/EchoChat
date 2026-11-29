@@ -26,6 +26,8 @@
     "title": "Chats",
     "empty": "You don't have any conversations yet.",
     "logout": "Sign out",
+    "logoutConfirmTitle": "Sign out?",
+    "logoutConfirmBody": "You'll stop receiving notifications for this account on this phone.",
     "untitled": "Untitled",
     "loadError": "Couldn't load your conversations.",
     "you": "You",
@@ -86,7 +88,9 @@
   },
   "common": {
     "retry": "Retry",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "close": "Close",
+    "download": "Download"
   },
   "tabs": {
     "chats": "Chats",

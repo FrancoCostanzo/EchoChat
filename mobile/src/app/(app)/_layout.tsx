@@ -1,5 +1,6 @@
 import { useLastNotificationResponse } from "expo-notifications";
 import { router, Stack } from "expo-router";
+import { useThemeColor } from "heroui-native";
 import { useEffect, useRef, type JSX } from "react";
 import { conversationIdFromUrl } from "@/lib/push";
 import { useAuthStore } from "@/stores/authStore";
@@ -14,6 +15,7 @@ export default function AppLayout(): JSX.Element {
   const registerPush = usePushStore((s) => s.register);
   const lastResponse = useLastNotificationResponse();
   const handledResponse = useRef<string | null>(null);
+  const background = useThemeColor("background");
 
   useEffect(() => {
     if (!userId) return;
@@ -36,9 +38,18 @@ export default function AppLayout(): JSX.Element {
   }, [lastResponse]);
 
   return (
-    <Stack screenOptions={{ headerShown: false, animation: "slide_from_right" }}>
-      <Stack.Screen name="(tabs)" />
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: "slide_from_right",
+        contentStyle: { backgroundColor: background },
+      }}
+    >
+      <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
       <Stack.Screen name="chat/[id]" />
+      <Stack.Screen name="conversation/[id]" />
+      <Stack.Screen name="new-group" options={{ animation: "slide_from_bottom" }} />
+      <Stack.Screen name="channels" options={{ animation: "slide_from_bottom" }} />
     </Stack>
   );
 }

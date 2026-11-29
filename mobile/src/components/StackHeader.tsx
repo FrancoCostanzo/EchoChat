@@ -3,8 +3,9 @@ import { Typography, useThemeColor } from "heroui-native";
 import { ChevronLeft } from "lucide-react-native";
 import type { JSX, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import AnimatedPressable from "@/components/AnimatedPressable";
 
 interface Props {
   title: string;
@@ -19,16 +20,18 @@ export default function StackHeader({ title, subtitle, right }: Props): JSX.Elem
   const foreground = useThemeColor("foreground");
   return (
     <View className="flex-row items-center gap-1 px-2 pb-2" style={{ paddingTop: insets.top + 8 }}>
-      <Pressable
+      <AnimatedPressable
+        scaleTo={0.9}
+        haptic="tap"
         onPress={() => router.back()}
         hitSlop={8}
         className="w-10 h-10 items-center justify-center rounded-full active:bg-surface-secondary"
         accessibilityLabel={t("chat.back")}
       >
         <ChevronLeft size={26} color={foreground} />
-      </Pressable>
+      </AnimatedPressable>
       <View className="flex-1">
-        <Typography className="font-display text-[20px] text-foreground" truncate>
+        <Typography className="font-display tracking-tight text-[20px] text-foreground" truncate>
           {title}
         </Typography>
         {subtitle ? (

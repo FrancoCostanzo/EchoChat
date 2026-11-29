@@ -2,8 +2,9 @@ import { Typography, useThemeColor } from "heroui-native";
 import { BellOff, Pin } from "lucide-react-native";
 import { memo, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import type { ConversationResponse } from "@shared/types/conversation";
+import AnimatedPressable from "@/components/AnimatedPressable";
 import ConversationAvatar from "@/components/ConversationAvatar";
 import { conversationAvatarUrl, conversationName, messageSummary } from "@/lib/conversationDisplay";
 import { formatListTime } from "@/lib/dates";
@@ -51,13 +52,14 @@ function ConversationRow({ conversation: c, typingNames, draft, onPress, onLongP
   }
 
   return (
-    <Pressable
+    <AnimatedPressable
+      scaleTo={0.985}
       onPress={() => onPress(c.id)}
       onLongPress={() => {
         haptics.press();
         onLongPress(c);
       }}
-      delayLongPress={300}
+      delayLongPress={280}
       className="mx-3 flex-row items-center gap-3 rounded-2xl px-3 py-2.5 active:bg-surface-secondary"
       accessibilityRole="button"
       accessibilityLabel={name}
@@ -85,7 +87,7 @@ function ConversationRow({ conversation: c, typingNames, draft, onPress, onLongP
           )}
         </View>
       </View>
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

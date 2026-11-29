@@ -1,16 +1,17 @@
+import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
 import { Spinner, Typography, useThemeColor } from "heroui-native";
 import { ChevronRight, Hash, Users } from "lucide-react-native";
 import { useEffect, useState, type JSX, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { FlatList, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import type { RelationshipEntry } from "@shared/types/relationship";
 import type { UserResponse } from "@shared/types/user";
-import CanvasBackground from "@/components/CanvasBackground";
 import CanvasPanel from "@/components/CanvasPanel";
 import { useTabBarSpace } from "@/components/FloatingTabBar";
 import ScreenHeader from "@/components/ScreenHeader";
 import SearchField from "@/components/SearchField";
+import Shimmer from "@/components/Shimmer";
 import UserRow from "@/components/UserRow";
 import { relationshipsApi, usersApi } from "@/lib/endpoints";
 import { haptics } from "@/lib/haptics";
@@ -116,13 +117,13 @@ export default function ContactsScreen(): JSX.Element {
   const list = showingSearch ? results : contacts;
 
   return (
-    <CanvasBackground>
+    <View className="flex-1">
       <ScreenHeader title={t("tabs.contacts")} />
       <View className="px-4 pb-2">
         <SearchField value={query} onChangeText={setQuery} placeholder={t("contacts.search")} />
       </View>
 
-      <FlatList
+      <FlashList
         data={list ?? []}
         keyExtractor={(p) => p.id}
         keyboardDismissMode="on-drag"
@@ -131,7 +132,7 @@ export default function ContactsScreen(): JSX.Element {
         ListHeaderComponent={
           <View className="gap-3 pt-2 pb-1">
             {!showingSearch && (
-              <CanvasPanel className="mx-4 overflow-hidden py-1">
+              <CanvasPanel clip className="py-1" style={{ marginHorizontal: 16 }}>
                 <QuickAction icon={<Users size={20} color={accent} />} label={t("contacts.newGroup")} onPress={() => router.push("/new-group")} />
                 <QuickAction icon={<Hash size={20} color={accent} />} label={t("contacts.exploreChannels")} onPress={() => router.push("/channels")} />
               </CanvasPanel>
@@ -158,8 +159,16 @@ export default function ContactsScreen(): JSX.Element {
         )}
         ListEmptyComponent={
           list === null || searching ? (
-            <View className="py-10 items-center">
-              <Spinner />
+            <View className="px-4 py-3 gap-1">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <View key={i} className="flex-row items-center gap-3 py-2.5 px-2" style={{ opacity: 1 - i * 0.14 }}>
+                  <Shimmer className="w-11 h-11 rounded-full" />
+                  <View className="flex-1 gap-2">
+                    <Shimmer className="h-3.5 w-32 rounded-full" />
+                    <Shimmer className="h-3 w-24 rounded-full" />
+                  </View>
+                </View>
+              ))}
             </View>
           ) : (
             <Typography color="muted" align="center" className="px-8 py-10">
@@ -168,6 +177,6 @@ export default function ContactsScreen(): JSX.Element {
           )
         }
       />
-    </CanvasBackground>
+    </View>
   );
 }

@@ -26,6 +26,8 @@
     "title": "Conversas",
     "empty": "Você ainda não tem conversas.",
     "logout": "Sair",
+    "logoutConfirmTitle": "Sair da conta?",
+    "logoutConfirmBody": "Você vai deixar de receber notificações desta conta neste celular.",
     "untitled": "Sem nome",
     "loadError": "Não foi possível carregar as conversas.",
     "you": "Você",
@@ -86,7 +88,9 @@
   },
   "common": {
     "retry": "Tentar novamente",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "close": "Fechar",
+    "download": "Baixar"
   },
   "tabs": {
     "chats": "Conversas",

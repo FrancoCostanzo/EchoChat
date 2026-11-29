@@ -1,11 +1,14 @@
+import { FlashList } from "@shopify/flash-list";
 import { router } from "expo-router";
 import { Button, Input, Label, Spinner, TextField, Typography, useThemeColor } from "heroui-native";
 import { X } from "lucide-react-native";
 import { useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import Animated, { LinearTransition, ZoomIn, ZoomOut, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { UserResponse } from "@shared/types/user";
+import AnimatedPressable from "@/components/AnimatedPressable";
 import CanvasBackground from "@/components/CanvasBackground";
 import ConversationAvatar from "@/components/ConversationAvatar";
 import SearchField from "@/components/SearchField";
@@ -35,6 +38,7 @@ const fromUser = (u: UserResponse): Candidate => ({
 export default function NewGroupScreen(): JSX.Element {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
   const [muted, accentForeground] = useThemeColor(["muted", "accent-foreground"]);
   const myId = useAuthStore((s) => s.user?.id);
   const createConversation = useChatStore((s) => s.createConversation);
@@ -94,6 +98,7 @@ export default function NewGroupScreen(): JSX.Element {
       haptics.success();
       router.replace(`/chat/${id}`);
     } catch {
+      haptics.error();
       setError(true);
       setCreating(false);
     }
@@ -113,17 +118,24 @@ export default function NewGroupScreen(): JSX.Element {
           {selected.length > 0 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3 py-1">
               {selected.map((s) => (
-                <Pressable key={s.id} onPress={() => toggle(s)} className="items-center w-16 gap-1" accessibilityLabel={s.name}>
-                  <View>
-                    <ConversationAvatar name={s.name} url={s.avatarUrl} />
-                    <View className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-default border border-border items-center justify-center">
-                      <X size={12} color={muted} />
+                <Animated.View
+                  key={s.id}
+                  entering={reducedMotion ? undefined : ZoomIn.springify().damping(18)}
+                  exiting={reducedMotion ? undefined : ZoomOut.duration(120)}
+                  layout={reducedMotion ? undefined : LinearTransition.springify().damping(20)}
+                >
+                  <AnimatedPressable scaleTo={0.92} onPress={() => toggle(s)} className="items-center w-16 gap-1" accessibilityLabel={s.name}>
+                    <View>
+                      <ConversationAvatar name={s.name} url={s.avatarUrl} />
+                      <View className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-default border border-border items-center justify-center">
+                        <X size={12} color={muted} />
+                      </View>
                     </View>
-                  </View>
-                  <Typography type="body-xs" truncate className="text-foreground">
-                    {s.name.split(" ")[0]}
-                  </Typography>
-                </Pressable>
+                    <Typography type="body-xs" truncate className="text-foreground">
+                      {s.name.split(" ")[0]}
+                    </Typography>
+                  </AnimatedPressable>
+                </Animated.View>
               ))}
             </ScrollView>
           )}
@@ -131,9 +143,10 @@ export default function NewGroupScreen(): JSX.Element {
           <SearchField value={query} onChangeText={setQuery} placeholder={t("contacts.search")} />
         </View>
 
-        <FlatList
+        <FlashList
           data={candidates}
           keyExtractor={(c) => c.id}
+          extraData={selected}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           renderItem={({ item }) => (

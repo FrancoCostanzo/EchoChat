@@ -1,8 +1,21 @@
+import { BlurView } from "expo-blur";
 import { Typography } from "heroui-native";
-import { useEffect, type JSX, type ReactNode } from "react";
-import { Modal, Pressable, StyleSheet, View } from "react-native";
-import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
+import { useCallback, useEffect, useState, type JSX, type ReactNode } from "react";
+import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import Animated, {
+  interpolate,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useUniwind } from "uniwind";
+import AnimatedPressable from "@/components/AnimatedPressable";
+import { haptics } from "@/lib/haptics";
 
 export interface SheetAction {
   key: string;
@@ -15,71 +28,203 @@ export interface SheetAction {
 interface Props {
   visible: boolean;
   title?: string;
+  /** Tarjeta de vista previa flotante arriba de las acciones (ej. resumen de un chat). */
+  preview?: ReactNode;
   header?: ReactNode;
   actions: SheetAction[];
   onClose: () => void;
 }
 
-const CLOSE_MS = 180;
+const OPEN_SPRING = { damping: 22, stiffness: 270, mass: 0.78 };
+const CLOSE_MS = 175;
+
+function SheetRow({
+  action,
+  last,
+  onPress,
+}: {
+  action: SheetAction;
+  last: boolean;
+  onPress: () => void;
+}): JSX.Element {
+  return (
+    <AnimatedPressable
+      scaleTo={0.98}
+      haptic="tap"
+      onPress={onPress}
+      className={`flex-row items-center gap-3.5 px-4 py-3 active:bg-surface-secondary ${last ? "" : "border-b border-separator"}`}
+    >
+      <View
+        className={`w-9 h-9 rounded-2xl items-center justify-center ${
+          action.danger ? "bg-danger-soft" : "bg-surface-secondary"
+        }`}
+      >
+        {action.icon}
+      </View>
+      <Typography weight="medium" className={`flex-1 ${action.danger ? "text-danger" : "text-foreground"}`}>
+        {action.label}
+      </Typography>
+    </AnimatedPressable>
+  );
+}
 
 /**
- * Hoja inferior de acciones (long-press sobre un chat, opciones del detalle).
- * Se arma con Modal + Reanimated porque la BottomSheet de HeroUI Native
- * depende de un módulo nativo que no está en Expo Go.
+ * Hoja contextual flotante de Lienzo Espacial:
+ * - Fondo velado con blur (iOS) / scrim índigo profundo (Android)
+ * - Tarjeta de vista previa opcional arriba (ej. tarjeta del chat al mantener presionado)
+ * - Acciones con íconos en squircle y acciones destructivas separadas en su propia tarjeta
+ * - Arrastre hacia abajo (`Gesture.Pan`) para cerrar
  */
-export default function ActionSheet({ visible, title, header, actions, onClose }: Props): JSX.Element {
+export default function ActionSheet({ visible, title, preview, header, actions, onClose }: Props): JSX.Element {
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
+  const { theme } = useUniwind();
+  const isLight = theme === "light";
+  const [sheetHeight, setSheetHeight] = useState(340);
   const progress = useSharedValue(0);
+  const dragY = useSharedValue(0);
 
   useEffect(() => {
-    if (visible) progress.set(withSpring(1, { damping: 20, stiffness: 220 }));
-  }, [visible, progress]);
+    if (visible) {
+      dragY.set(0);
+      progress.set(reducedMotion ? withTiming(1, { duration: 1 }) : withSpring(1, OPEN_SPRING));
+    }
+  }, [visible, reducedMotion, progress, dragY]);
 
-  const close = (after?: () => void) => {
-    progress.set(withTiming(0, { duration: CLOSE_MS }));
-    setTimeout(() => {
+  const finishClose = useCallback(
+    (after?: () => void) => {
       onClose();
       after?.();
-    }, CLOSE_MS);
-  };
+    },
+    [onClose],
+  );
 
-  const backdrop = useAnimatedStyle(() => ({ opacity: progress.get() }));
-  const sheet = useAnimatedStyle(() => ({
-    transform: [{ translateY: interpolate(progress.get(), [0, 1], [400, 0]) }],
-  }));
+  const close = useCallback(
+    (after?: () => void) => {
+      const duration = reducedMotion ? 1 : CLOSE_MS;
+      progress.set(
+        withTiming(0, { duration }, (finished) => {
+          if (finished) runOnJS(finishClose)(after);
+        }),
+      );
+    },
+    [finishClose, progress, reducedMotion],
+  );
+
+  const pan = Gesture.Pan()
+    .activeOffsetY(8)
+    .onUpdate((e) => {
+      dragY.set(e.translationY < 0 ? e.translationY * 0.16 : e.translationY);
+    })
+    .onEnd((e) => {
+      if (e.translationY > 80 || e.velocityY > 600) {
+        dragY.set(
+          withTiming(sheetHeight + 60, { duration: reducedMotion ? 1 : 160 }, (finished) => {
+            if (finished) runOnJS(finishClose)();
+          }),
+        );
+        progress.set(withTiming(0, { duration: reducedMotion ? 1 : 160 }));
+      } else {
+        dragY.set(withSpring(0, OPEN_SPRING));
+      }
+    });
+
+  const backdrop = useAnimatedStyle(() => {
+    const dragFade = interpolate(dragY.get(), [0, Math.max(120, sheetHeight)], [1, 0], "clamp");
+    return { opacity: progress.get() * dragFade };
+  }, [sheetHeight]);
+
+  const sheetStyle = useAnimatedStyle(
+    () => ({
+      opacity: interpolate(progress.get(), [0, 0.35], [0, 1], "clamp"),
+      transform: [{ translateY: interpolate(progress.get(), [0, 1], [sheetHeight + 48, 0]) + dragY.get() }],
+    }),
+    [sheetHeight],
+  );
+
+  const normalActions = actions.filter((a) => !a.danger);
+  const dangerActions = actions.filter((a) => a.danger);
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={() => close()} statusBarTranslucent navigationBarTranslucent>
-      <Animated.View style={[StyleSheet.absoluteFill, backdrop]} className="bg-backdrop">
-        <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} />
-      </Animated.View>
-      <Animated.View style={[{ position: "absolute", left: 0, right: 0, bottom: 0 }, sheet]}>
-        <View className="mx-3 rounded-[28px] bg-overlay border border-border shadow-overlay overflow-hidden" style={{ marginBottom: insets.bottom + 12 }}>
-          <View className="items-center pt-2.5">
-            <View className="w-10 h-1 rounded-full bg-separator" />
-          </View>
-          {header}
-          {title ? (
-            <Typography type="body-sm" weight="semibold" color="muted" className="px-5 pt-3 pb-1">
-              {title}
-            </Typography>
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <Animated.View style={[StyleSheet.absoluteFill, backdrop]}>
+          {Platform.OS === "ios" ? (
+            <BlurView intensity={32} tint={isLight ? "light" : "dark"} style={StyleSheet.absoluteFill} />
           ) : null}
-          <View className="py-1.5">
-            {actions.map((action) => (
-              <Pressable
-                key={action.key}
-                onPress={() => close(action.onPress)}
-                className="flex-row items-center gap-4 px-5 py-3.5 active:bg-surface-secondary"
-              >
-                {action.icon}
-                <Typography weight="medium" className={action.danger ? "text-danger" : "text-foreground"}>
-                  {action.label}
-                </Typography>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-      </Animated.View>
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              { backgroundColor: isLight ? "rgba(26, 26, 46, 0.32)" : "rgba(7, 9, 18, 0.68)" },
+            ]}
+          />
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => close()} />
+        </Animated.View>
+
+        <GestureDetector gesture={pan}>
+          <Animated.View
+            onLayout={(e) => setSheetHeight(e.nativeEvent.layout.height)}
+            style={[{ position: "absolute", left: 0, right: 0, bottom: 0, paddingBottom: insets.bottom + 12 }, sheetStyle]}
+            className="px-3.5 gap-2.5"
+          >
+            {/* Tarjeta flotante de vista previa (si la pantalla la provee) */}
+            {preview ? (
+              <View className="rounded-[26px] shadow-overlay">
+                <View className="rounded-[26px] bg-overlay border border-border overflow-hidden">
+                  {preview}
+                </View>
+              </View>
+            ) : null}
+
+            {/* Tarjeta principal de acciones */}
+            <View className="rounded-[26px] shadow-overlay">
+              <View className="rounded-[26px] bg-overlay border border-border overflow-hidden">
+                <View className="items-center pt-2.5 pb-1">
+                  <View className="w-10 h-1 rounded-full bg-separator" />
+                </View>
+                {header}
+                {title ? (
+                  <Typography type="body-xs" weight="semibold" color="muted" className="uppercase tracking-wider px-4 pt-2 pb-1.5">
+                    {title}
+                  </Typography>
+                ) : null}
+                <View>
+                  {normalActions.map((action, idx) => (
+                    <SheetRow
+                      key={action.key}
+                      action={action}
+                      last={idx === normalActions.length - 1}
+                      onPress={() => {
+                        haptics.tap();
+                        close(action.onPress);
+                      }}
+                    />
+                  ))}
+                </View>
+              </View>
+            </View>
+
+            {/* Acciones destructivas separadas en su propia cápsula */}
+            {dangerActions.length > 0 && (
+              <View className="rounded-[24px] shadow-overlay">
+                <View className="rounded-[24px] bg-overlay border border-danger/25 overflow-hidden">
+                  {dangerActions.map((action, idx) => (
+                    <SheetRow
+                      key={action.key}
+                      action={action}
+                      last={idx === dangerActions.length - 1}
+                      onPress={() => {
+                        haptics.tap();
+                        close(action.onPress);
+                      }}
+                    />
+                  ))}
+                </View>
+              </View>
+            )}
+          </Animated.View>
+        </GestureDetector>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
