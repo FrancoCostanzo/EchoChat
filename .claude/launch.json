@@ -50,6 +50,24 @@
 				"DB_PASSWORD": "EchoChat_Test1!",
 				"REDIS_URL": ""
 			}
+		},
+		{
+			"name": "backend-sfu",
+			"runtimeExecutable": "npm",
+			"runtimeArgs": [
+				"run",
+				"dev"
+			],
+			"cwd": "backend",
+			"port": 3000,
+			"env": {
+				"LIVEKIT_URL": "ws://localhost:7880",
+				"LIVEKIT_API_URL": "http://localhost:7880",
+				"LIVEKIT_API_KEY": "echochat-dev",
+				"LIVEKIT_API_SECRET": "echochat-dev-secret-solo-para-desarrollo-local",
+				"LIVEKIT_RECORDING_ENABLED": "true",
+				"LIVEKIT_EGRESS_S3_ENDPOINT": "http://host.docker.internal:9000"
+			}
 		}
 	]
 }
