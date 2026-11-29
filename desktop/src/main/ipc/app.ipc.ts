@@ -1,11 +1,11 @@
 import { ipcMain } from 'electron';
 import { setUnreadBadge } from '../badge';
-import { setTrayLabels, type TrayLabels } from '../tray';
+import { setTrayLabels, setTrayPresence, type TrayLabels, type TrayPresence } from '../tray';
 import { setApplicationMenu, type MenuLabels } from '../menu';
 import { applyWindowTheme, getMainWindow } from '../window';
 import type { ResolvedTheme, ThemeMode } from '../config';
 
-const TRAY_LABEL_KEYS: (keyof TrayLabels)[] = [
+const TRAY_LABEL_KEYS: ('open' | 'muteNotifications' | 'autoLaunch' | 'changeServer' | 'quit' | 'tooltip')[] = [
   'open',
   'muteNotifications',
   'autoLaunch',
@@ -13,6 +13,8 @@ const TRAY_LABEL_KEYS: (keyof TrayLabels)[] = [
   'quit',
   'tooltip',
 ];
+
+const TRAY_PRESENCES: TrayPresence[] = ['online', 'away', 'busy', 'dnd', 'offline'];
 
 const MENU_LABEL_KEYS: (keyof MenuLabels)[] = [
   'edit',
@@ -38,9 +40,21 @@ function parseTrayLabels(raw: unknown): TrayLabels | null {
   const record = raw as Record<string, unknown>;
   if (!TRAY_LABEL_KEYS.every((key) => typeof record[key] === 'string' && record[key])) return null;
 
-  return Object.fromEntries(
+  const base = Object.fromEntries(
     TRAY_LABEL_KEYS.map((key) => [key, (record[key] as string).slice(0, 80)]),
   ) as unknown as TrayLabels;
+
+  if (typeof record.status === 'string' && record.status && typeof record.statusOptions === 'object' && record.statusOptions !== null) {
+    const opts = record.statusOptions as Record<string, unknown>;
+    if (TRAY_PRESENCES.every((k) => typeof opts[k] === 'string' && opts[k])) {
+      base.status = record.status.slice(0, 80);
+      base.statusOptions = Object.fromEntries(
+        TRAY_PRESENCES.map((k) => [k, (opts[k] as string).slice(0, 80)]),
+      ) as Record<TrayPresence, string>;
+    }
+  }
+
+  return base;
 }
 
 /** Valida lo que llega del renderer: nunca es una fuente confiable. */
@@ -84,6 +98,12 @@ export function registerAppIpc(): void {
       return;
     }
     setTrayLabels(labels);
+  });
+
+  ipcMain.on('tray:set-presence', (_event, raw: unknown) => {
+    if (typeof raw === 'string' && (TRAY_PRESENCES as string[]).includes(raw)) {
+      setTrayPresence(raw as TrayPresence);
+    }
   });
 
   ipcMain.on('menu:set-labels', (_event, raw: unknown) => {

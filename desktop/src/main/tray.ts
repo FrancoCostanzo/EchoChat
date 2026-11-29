@@ -2,7 +2,7 @@ import { app, Menu, nativeImage, Tray } from 'electron';
 import path from 'node:path';
 import { setServerUrl } from './config';
 import { isAutoLaunchEnabled, setAutoLaunch } from './autoLaunch';
-import { recreateMainWindow, setHideOnClose, showMainWindow } from './window';
+import { recreateMainWindow, setHideOnClose, showMainWindow, getMainWindow } from './window';
 
 /**
  * Ícono de bandeja y su menú.
@@ -13,6 +13,8 @@ import { recreateMainWindow, setHideOnClose, showMainWindow } from './window';
  * traducir.
  */
 
+export type TrayPresence = 'online' | 'away' | 'busy' | 'dnd' | 'offline';
+
 export interface TrayLabels {
   open: string;
   muteNotifications: string;
@@ -20,11 +22,16 @@ export interface TrayLabels {
   changeServer: string;
   quit: string;
   tooltip: string;
+  status?: string;
+  statusOptions?: Record<TrayPresence, string>;
 }
+
+const PRESENCE_ORDER: TrayPresence[] = ['online', 'away', 'busy', 'dnd', 'offline'];
 
 let tray: Tray | null = null;
 let labels: TrayLabels | null = null;
 let muted = false;
+let currentPresence: TrayPresence = 'online';
 
 export function notificationsMuted(): boolean {
   return muted;
@@ -36,12 +43,41 @@ function iconPath(): string {
     : path.resolve(__dirname, '../../resources/icon.png');
 }
 
+function buildTooltip(current: TrayLabels): string {
+  const statusLabel = current.statusOptions?.[currentPresence];
+  return statusLabel ? `${current.tooltip} — ${statusLabel}` : current.tooltip;
+}
+
 function buildMenu(): Menu {
   const current = labels!;
+
+  const statusItem: Electron.MenuItemConstructorOptions[] =
+    current.status && current.statusOptions
+      ? [
+          {
+            label: current.status,
+            submenu: PRESENCE_ORDER.map((key) => ({
+              label: current.statusOptions![key],
+              type: 'radio' as const,
+              checked: currentPresence === key,
+              click: () => {
+                currentPresence = key;
+                refreshTrayMenu();
+                const win = getMainWindow();
+                if (win && !win.isDestroyed()) {
+                  win.webContents.send('tray:presence-selected', key);
+                }
+              },
+            })),
+          },
+          { type: 'separator' },
+        ]
+      : [];
 
   return Menu.buildFromTemplate([
     { label: current.open, click: () => showMainWindow() },
     { type: 'separator' },
+    ...statusItem,
     {
       label: current.muteNotifications,
       type: 'checkbox',
@@ -109,8 +145,15 @@ export function setTrayLabels(next: TrayLabels): void {
     setHideOnClose(true);
   }
 
-  tray.setToolTip(next.tooltip);
+  tray.setToolTip(buildTooltip(next));
   tray.setContextMenu(buildMenu());
+}
+
+/** Actualiza el estado marcado en el submenú de bandeja desde el renderer. */
+export function setTrayPresence(next: TrayPresence): void {
+  if (currentPresence === next) return;
+  currentPresence = next;
+  refreshTrayMenu();
 }
 
 export function destroyTray(): void {
@@ -120,5 +163,8 @@ export function destroyTray(): void {
 }
 
 function refreshTrayMenu(): void {
-  if (tray && labels) tray.setContextMenu(buildMenu());
+  if (tray && labels) {
+    tray.setToolTip(buildTooltip(labels));
+    tray.setContextMenu(buildMenu());
+  }
 }

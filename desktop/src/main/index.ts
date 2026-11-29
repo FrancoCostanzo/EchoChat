@@ -6,6 +6,7 @@ import { applyScreenShareHandler } from './screenShare';
 import { consumeLaunchDeepLink, initDeepLinks } from './deepLink';
 import { createMainWindow, isRecreatingWindow, markQuitting, showMainWindow } from './window';
 import { destroyTray } from './tray';
+import { initPowerMonitor, destroyPowerMonitor } from './power';
 import { setApplicationMenu } from './menu';
 import { initAutoUpdater } from './updater';
 import { registerServerIpc } from './ipc/server.ipc';
@@ -43,6 +44,7 @@ if (!initDeepLinks()) {
     registerAuthIpc();
 
     createMainWindow();
+    initPowerMonitor();
     consumeLaunchDeepLink();
     initAutoUpdater();
 
@@ -54,6 +56,7 @@ if (!initDeepLinks()) {
 
 app.on('before-quit', () => {
   markQuitting();
+  destroyPowerMonitor();
   destroyTray();
 });
 

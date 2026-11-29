@@ -103,7 +103,20 @@ const electronAPI = {
     changeServer: string;
     quit: string;
     tooltip: string;
+    status?: string;
+    statusOptions?: {
+      online: string;
+      away: string;
+      busy: string;
+      dnd: string;
+      offline: string;
+    };
   }) => ipcRenderer.send('tray:set-labels', labels),
+  setTrayPresence: (presence: string) => ipcRenderer.send('tray:set-presence', presence),
+  onTrayPresenceSelect: (callback: (presence: string) => void) =>
+    subscribe<string>('tray:presence-selected', callback),
+  onSystemActivity: (callback: (state: 'active' | 'idle') => void) =>
+    subscribe<'active' | 'idle'>('presence:system-activity', callback),
 
   // ── Menú de aplicación ──────────────────────────────────────────────────
   /** El main no tiene i18n: las etiquetas llegan ya traducidas del renderer. */
