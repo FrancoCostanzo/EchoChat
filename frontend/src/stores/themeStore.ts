@@ -17,6 +17,9 @@ function getSystemTheme(): 'light' | 'dark' {
 function applyTheme(mode: ThemeMode): void {
   const resolved = mode === 'system' ? getSystemTheme() : mode;
   document.documentElement.classList.toggle('dark', resolved === 'dark');
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (meta) meta.content = resolved === 'dark' ? '#0B0D14' : '#F6F5F1';
+  window.electronAPI?.setTheme?.(mode, resolved);
 }
 
 function loadPreference(): ThemePreference {
@@ -76,14 +79,13 @@ export const useThemeStore = create<ThemeState>()((set, get) => ({
   },
 
   init: () => {
-    const { mode } = get();
-    applyTheme(mode);
+    applyTheme(get().mode);
 
-    if (mode === 'system') {
-      const mq = window.matchMedia('(prefers-color-scheme: dark)');
-      const handler = () => applyTheme('system');
-      mq.addEventListener('change', handler);
-      return () => mq.removeEventListener('change', handler);
-    }
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handler = () => {
+      if (get().mode === 'system') applyTheme('system');
+    };
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
   },
 }));

@@ -83,16 +83,16 @@ export default function NotificationsPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between gap-3 border-b border-black/20 px-5 py-4">
+      <div className="echo-border flex items-center justify-between gap-3 border-b px-5 py-4">
         <div className="flex min-w-0 items-center gap-3">
-          <Button isIconOnly size="sm" variant="ghost" className="md:hidden shrink-0" onPress={() => navigate('/chat')}>
+          <Button isIconOnly size="sm" variant="ghost" className="lg:hidden shrink-0" onPress={() => navigate('/chat')}>
             <ArrowLeft size={18} />
           </Button>
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
+          <div className="echo-accent-fg flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/15">
             <Bell size={18} />
           </div>
           <div className="min-w-0">
-            <h2 className="text-base font-semibold leading-tight">{t('notifications.title')}</h2>
+            <h2 className="echo-display text-lg font-semibold leading-tight">{t('notifications.title')}</h2>
             {unreadCount > 0 && (
               <p className="truncate text-xs text-muted">{t('notifications.unread', { count: unreadCount })}</p>
             )}

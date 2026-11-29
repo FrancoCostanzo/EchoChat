@@ -109,14 +109,14 @@ export default function PollMessage({ message, currentUserId, variant = 'other' 
               onPress={() => handleOptionClick(opt.id)}
               className={[
                 'relative flex h-auto w-full justify-start overflow-hidden rounded-lg border px-3 py-2 text-left text-sm transition-colors',
-                opt.voted ? 'border-accent/60' : selected ? 'border-accent/50' : 'border-black/20',
+                opt.voted ? 'border-accent/60' : selected ? 'border-accent/50' : 'echo-border',
                 closed ? 'cursor-default' : 'hover:border-accent/50',
                 'bg-ink-900',
               ].join(' ')}
             >
               {showResults && (
                 <span
-                  className="absolute inset-y-0 left-0 bg-accent/15"
+                  className="absolute inset-y-0 left-0 bg-accent/15 transition-[width] duration-500 ease-[var(--ease-echo)]"
                   style={{ width: `${pct}%` }}
                   aria-hidden
                 />

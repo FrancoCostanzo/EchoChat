@@ -53,15 +53,15 @@ export default function CallHistoryPanel({ conversationId, selfId, onClose, onCa
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: '100%', opacity: 0.6 }}
       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-      className="absolute inset-y-0 right-0 z-20 flex w-full flex-col border-l border-black/30 bg-ink-800 shadow-2xl md:static md:z-0 md:w-80 md:shrink-0"
+      className="echo-sidebar-bg echo-border absolute inset-y-0 right-0 z-20 flex w-full flex-col border-l shadow-2xl md:static md:z-0 md:w-80 md:shrink-0"
     >
       {/* Header */}
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-black/20 px-4 shadow-sm">
+      <div className="echo-border flex h-14 shrink-0 items-center justify-between border-b px-4">
         <div className="flex items-center gap-2">
-          <Phone size={16} className="text-accent" />
-          <h3 className="text-[15px] font-semibold">{t('call.history.title')}</h3>
+          <Phone size={16} className="echo-accent-fg" />
+          <h3 className="echo-display text-[17px] font-semibold">{t('call.history.title')}</h3>
           {!loading && items.length > 0 && (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent/15 px-1.5 text-[11px] font-bold text-accent">
+            <span className="echo-accent-fg flex h-5 min-w-5 items-center justify-center rounded-full bg-accent/15 px-1.5 text-[11px] font-bold">
               {items.length}
             </span>
           )}
@@ -126,7 +126,7 @@ export default function CallHistoryPanel({ conversationId, selfId, onClose, onCa
                 <div
                   className={[
                     'flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
-                    bad ? 'bg-echo-dnd/15 text-echo-dnd' : 'bg-accent/15 text-accent',
+                    bad ? 'bg-echo-dnd/15 text-echo-dnd' : 'echo-accent-fg bg-accent/15',
                   ].join(' ')}
                 >
                   <DirIcon size={16} />
@@ -150,7 +150,7 @@ export default function CallHistoryPanel({ conversationId, selfId, onClose, onCa
                   variant="ghost"
                   onPress={() => onCallAgain?.(call.type as CallType)}
                   aria-label={t('call.history.callAgain')}
-                  className="h-8 w-8 min-w-0 rounded-md text-ink-300 opacity-0 transition-opacity hover:text-accent group-hover:opacity-100 focus-visible:opacity-100"
+                  className="h-8 w-8 min-w-0 rounded-md text-ink-300 opacity-100 transition-opacity hover:text-foreground sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                 >
                   {isVideo ? <Video size={15} /> : <Phone size={15} />}
                 </Button>

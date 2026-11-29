@@ -211,6 +211,7 @@ export default function ConversationPage() {
     messagesContentRef,
     messagesEndRef,
     showScrollBtn,
+    newBelowCount,
     handleScroll,
     scrollToBottom,
     loadOlder,
@@ -667,7 +668,7 @@ export default function ConversationPage() {
 
       els.push(
         <MessageRow
-          key={msg.id}
+          key={msg._tempId || msg.id}
           message={msg}
           isOwn={msg.sender_id === user?.id}
           isDirect={isDirect}
@@ -675,8 +676,7 @@ export default function ConversationPage() {
           isLastInGroup={isLastInGroup}
           isContextOpen={contextMenu?.messageId === msg.id}
           shouldAnimateEntry={
-            index === messages.length - 1
-            || msg._status === 'sending'
+            msg._status === 'sending'
             || !!msg._animateIn
           }
           onOpenContextMenu={handleOpenContextMenu}
@@ -826,13 +826,13 @@ export default function ConversationPage() {
       >
         <div className="flex h-full min-w-0 flex-1 flex-col">
         {/* ── Header (glass) ── */}
-        <div className="relative z-10 flex h-12 shrink-0 items-center justify-between border-b border-white/8 bg-ink-800/70 px-3 shadow-[0_2px_12px_-6px_rgba(0,0,0,0.5)] backdrop-blur-xl md:px-4">
+        <div className="echo-border relative z-10 flex h-14 shrink-0 items-center justify-between border-b bg-ink-800/70 px-3 shadow-[0_2px_12px_-6px_rgba(0,0,0,0.35)] backdrop-blur-xl md:px-4">
           <div className="flex min-w-0 items-center gap-2 md:gap-3">
             <Button
               isIconOnly
               size="sm"
               variant="ghost"
-              className="md:hidden h-7 w-7 min-w-0 shrink-0"
+              className="lg:hidden h-8 w-8 min-w-0 shrink-0"
               onPress={() => navigate('/chat')}
             >
               <ArrowLeft size={18} />
@@ -847,7 +847,7 @@ export default function ConversationPage() {
               onClick={handleOpenDetailInfo}
               onKeyDown={(e) => { if (e.key === 'Enter') handleOpenDetailInfo(); }}
               title={t('chat.detailTitle')}
-              className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-1 -mx-1 py-0.5 transition-colors hover:bg-white/5 md:gap-3"
+              className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg px-1.5 -mx-1.5 py-1 transition-colors hover:bg-ink-750/60 md:gap-3"
             >
             {isDirect ? (
               <>
@@ -856,7 +856,7 @@ export default function ConversationPage() {
                   size="sm"
                   showStatus
                 />
-                <h2 className="echo-display truncate text-2xl font-semibold tracking-tight leading-tight">{convName}</h2>
+                <h2 className="echo-display truncate text-xl font-semibold leading-tight md:text-2xl">{convName}</h2>
                 {conversation.member_presence && (
                   <span className="hidden md:inline-block shrink-0 border-l border-ink-400/40 pl-3 text-[13px] capitalize text-ink-200">
                     {conversation.member_presence}
@@ -1044,7 +1044,7 @@ export default function ConversationPage() {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.26, ease: EASE_OUT }}
-          className="relative flex-1 min-h-0"
+          className="relative z-0 min-h-0 flex-1"
         >
           <div
             ref={containerRef}
@@ -1126,13 +1126,20 @@ export default function ConversationPage() {
           <AnimatePresence>
             {showScrollBtn && (
               <motion.button
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 8 }}
-                transition={{ duration: 0.18, ease: 'easeOut' }}
+                type="button"
+                aria-label={t('chat.scrollToBottom', { defaultValue: 'Ir al final' })}
+                initial={{ opacity: 0, y: 10, scale: 0.88 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 10, scale: 0.88 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 28 }}
                 onClick={scrollToBottom}
-                className="echo-glass-strong echo-press absolute bottom-4 right-6 flex h-10 w-10 items-center justify-center rounded-full text-ink-50 transition-colors hover:text-accent"
+                className="echo-glass-strong echo-press absolute bottom-4 right-6 flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full px-3 text-ink-50 transition-colors hover:text-foreground"
               >
+                {newBelowCount > 0 && (
+                  <span className="echo-grad-brand echo-on-accent flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold">
+                    {newBelowCount > 99 ? '99+' : newBelowCount}
+                  </span>
+                )}
                 <ArrowDown size={15} />
               </motion.button>
             )}
@@ -1151,15 +1158,16 @@ export default function ConversationPage() {
           </AnimatePresence>
         </motion.div>
 
-        {/* ── Reply / Edit banner (above input) ── */}
-        <AnimatePresence initial={false}>
+        {/* ── Reply / Edit banner (floating cleanly above composer) ── */}
+        <AnimatePresence mode="wait" initial={false}>
           {(replyTo || editing) && (
             <motion.div
-              initial={{ opacity: 0, y: 10, scale: 0.98 }}
+              key={editing ? `edit-${editing.id}` : `reply-${replyTo?.id}`}
+              initial={{ opacity: 0, y: 8, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.98 }}
+              exit={{ opacity: 0, y: 6, scale: 0.98 }}
               transition={{ type: 'spring', stiffness: 380, damping: 28 }}
-              className="relative mx-3 -mb-2 flex items-center gap-3 rounded-t-lg border-b border-ink-900 bg-ink-800 px-4 py-1.5 text-[13px]"
+              className="echo-glass relative mx-3 mb-1.5 flex items-center gap-3 rounded-xl px-3.5 py-2 text-[13px]"
             >
               <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${editing ? 'bg-echo-idle text-eclipse' : 'bg-accent text-accent-foreground'}`}>
                 {editing ? <Pencil size={11} /> : <CornerUpLeft size={11} />}

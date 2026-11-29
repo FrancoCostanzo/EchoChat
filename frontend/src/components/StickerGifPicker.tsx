@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { Button, Label, ListBox, Select, Tooltip, toast } from '@heroui/react';
+import { Button, Input, Label, ListBox, Select, Tooltip, toast } from '@heroui/react';
 import {
   Sticker, Clapperboard, Search, X, Loader2, ImageOff, KeyRound,
   Plus, Trash2, Check, Star, Pencil, FolderPlus, ChevronLeft,
@@ -240,12 +240,13 @@ function StickerEditor({ sticker, packs, onSave, onDelete, onClose, t }: Sticker
 
         <label className="block">
           <span className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-ink-300">{t('sticker.name')}</span>
-          <input
+          <Input
+            fullWidth
+            variant="secondary"
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={80}
             placeholder={t('sticker.namePlaceholder')}
-            className="w-full rounded-lg bg-ink-750 px-2.5 py-2 text-[14px] text-foreground outline-none placeholder:text-ink-200 focus:ring-1 focus:ring-accent/60"
           />
         </label>
 
@@ -263,13 +264,14 @@ function StickerEditor({ sticker, packs, onSave, onDelete, onClose, t }: Sticker
               ))}
             </div>
           )}
-          <input
+          <Input
+            fullWidth
+            variant="secondary"
             value={kwInput}
             onChange={(e) => setKwInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addKeyword(kwInput); } }}
             onBlur={() => addKeyword(kwInput)}
             placeholder={t('sticker.keywordsPlaceholder')}
-            className="w-full rounded-lg bg-ink-750 px-2.5 py-2 text-[14px] text-foreground outline-none placeholder:text-ink-200 focus:ring-1 focus:ring-accent/60"
           />
         </div>
 
@@ -335,7 +337,7 @@ interface StickerPanelProps {
   onEdit: (sticker: UserStickerResponse) => void;
   onAdd: () => void;
   onCreatePack: (name: string) => Promise<void>;
-  onRenamePack: (pack: StickerPackResponse) => Promise<void>;
+  onRenamePack: (pack: StickerPackResponse, newName: string) => Promise<void>;
   onDeletePack: (pack: StickerPackResponse) => Promise<void>;
   t: TFunc;
 }
@@ -349,6 +351,8 @@ function StickerPanel({
   const { packs, stickers, recents } = collection;
   const [creatingPack, setCreatingPack] = useState(false);
   const [packName, setPackName] = useState('');
+  const [renamingPack, setRenamingPack] = useState(false);
+  const [renameValue, setRenameValue] = useState('');
 
   // Which stickers to show given the active chip (ignored while searching).
   const visible = useMemo(() => {
@@ -361,7 +365,13 @@ function StickerPanel({
   const activePackObj = packs.find((p) => p.id === activePack) || null;
 
   if (loading) {
-    return <div className="flex h-full items-center justify-center text-ink-200"><Loader2 size={22} className="animate-spin" /></div>;
+    return (
+      <div className="grid grid-cols-4 gap-2 p-1">
+        {Array.from({ length: 12 }).map((_, i) => (
+          <div key={i} className="echo-shimmer aspect-square rounded-xl" style={{ opacity: 1 - Math.floor(i / 4) * 0.2 }} />
+        ))}
+      </div>
+    );
   }
 
   const submitPack = () => {
@@ -369,6 +379,15 @@ function StickerPanel({
     if (name) onCreatePack(name);
     setPackName('');
     setCreatingPack(false);
+  };
+
+  const submitRename = () => {
+    const next = renameValue.trim();
+    if (activePackObj && next && next !== activePackObj.name) {
+      void onRenamePack(activePackObj, next);
+    }
+    setRenamingPack(false);
+    setRenameValue('');
   };
 
   const hasFavorites = stickers.some((s) => s.is_favorite);
@@ -414,10 +433,33 @@ function StickerPanel({
       {/* Pack toolbar: manage a selected pack */}
       {!searching && activePackObj && (
         <div className="mb-2 flex items-center gap-2 rounded-lg bg-ink-800/60 px-2 py-1">
-          <span className="truncate text-[12px] font-semibold text-ink-100">{activePackObj.name}</span>
-          <button type="button" onClick={() => onRenamePack(activePackObj)} className="ml-auto rounded p-1 text-ink-200 transition-colors hover:text-foreground" aria-label={t('sticker.renamePack')}>
-            <Pencil size={13} />
-          </button>
+          {renamingPack ? (
+            <input
+              autoFocus
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') submitRename();
+                if (e.key === 'Escape') { setRenamingPack(false); setRenameValue(''); }
+              }}
+              onBlur={submitRename}
+              maxLength={80}
+              aria-label={t('sticker.renamePack')}
+              className="h-6 min-w-0 flex-1 rounded bg-ink-750 px-2 text-[12px] text-foreground outline-none"
+            />
+          ) : (
+            <span className="truncate text-[12px] font-semibold text-ink-100">{activePackObj.name}</span>
+          )}
+          {!renamingPack && (
+            <button
+              type="button"
+              onClick={() => { setRenameValue(activePackObj.name); setRenamingPack(true); }}
+              className="ml-auto rounded p-1 text-ink-200 transition-colors hover:text-foreground"
+              aria-label={t('sticker.renamePack')}
+            >
+              <Pencil size={13} />
+            </button>
+          )}
           <button type="button" onClick={() => onDeletePack(activePackObj)} className="rounded p-1 text-ink-200 transition-colors hover:text-danger" aria-label={t('sticker.deletePack')}>
             <Trash2 size={13} />
           </button>
@@ -663,16 +705,15 @@ export default function StickerGifPicker({ onPick, disabled, open, onOpenChange 
     }
   }, [loadCollection, query]);
 
-  const handleRenamePack = useCallback(async (pack: StickerPackResponse) => {
-    const name = window.prompt(t('sticker.renamePack'), pack.name);
-    if (!name || !name.trim() || name.trim() === pack.name) return;
+  const handleRenamePack = useCallback(async (pack: StickerPackResponse, newName: string) => {
+    if (!newName.trim() || newName.trim() === pack.name) return;
     try {
-      await stickerApi.renamePack(pack.id, name.trim());
+      await stickerApi.renamePack(pack.id, newName.trim());
       await loadCollection(query.trim());
     } catch (err) {
       console.error('Pack rename failed:', err);
     }
-  }, [loadCollection, query, t]);
+  }, [loadCollection, query]);
 
   const handleDeletePack = useCallback(async (pack: StickerPackResponse) => {
     try {

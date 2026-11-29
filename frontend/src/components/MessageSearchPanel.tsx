@@ -94,13 +94,13 @@ export default function MessageSearchPanel({ conversationId, onClose, onJump }: 
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: '100%', opacity: 0.6 }}
       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-      className="absolute inset-y-0 right-0 z-20 flex w-full flex-col border-l border-black/30 bg-ink-800 shadow-2xl md:static md:z-0 md:w-80 md:shrink-0"
+      className="echo-sidebar-bg echo-border absolute inset-y-0 right-0 z-20 flex w-full flex-col border-l shadow-2xl md:static md:z-0 md:w-80 md:shrink-0"
     >
       {/* Header */}
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-black/20 px-4 shadow-sm">
+      <div className="echo-border flex h-14 shrink-0 items-center justify-between border-b px-4">
         <div className="flex items-center gap-2">
-          <Search size={16} className="text-ink-100" />
-          <h3 className="text-[15px] font-semibold">{t('chat.searchMessages')}</h3>
+          <Search size={16} className="echo-accent-fg" />
+          <h3 className="echo-display text-[17px] font-semibold">{t('chat.searchMessages')}</h3>
         </div>
         <Button
           isIconOnly
@@ -115,7 +115,7 @@ export default function MessageSearchPanel({ conversationId, onClose, onJump }: 
       </div>
 
       {/* Search field */}
-      <div className="border-b border-black/20 p-3">
+      <div className="echo-border border-b p-3">
         <InputGroup variant="secondary" className="bg-ink-900">
           <InputGroup.Prefix>
             {loading ? (

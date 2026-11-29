@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from 'react';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Search, Users, Hash, X, Pencil, Check, Camera, Trash2,
   Image as ImageIcon, FileText, Link2, Play, Download, Loader, BellOff,
@@ -738,11 +738,13 @@ function MediaGridItem({ item }: { item: ConversationAttachmentItem }) {
           </span>
         )}
       </button>
-      {open && url && (isVideo ? (
-        <VideoViewer src={url} filename={item.original_filename ?? undefined} onClose={() => setOpen(false)} />
-      ) : (
-        <ImageViewer src={fullUrl ?? url} filename={item.original_filename ?? undefined} onClose={() => setOpen(false)} />
-      ))}
+      <AnimatePresence>
+        {open && url && (isVideo ? (
+          <VideoViewer key="video" src={url} filename={item.original_filename ?? undefined} onClose={() => setOpen(false)} />
+        ) : (
+          <ImageViewer key="image" src={fullUrl ?? url} filename={item.original_filename ?? undefined} onClose={() => setOpen(false)} />
+        ))}
+      </AnimatePresence>
     </>
   );
 }
@@ -930,16 +932,17 @@ export default function ConversationDetailPanel({
 
   if (!conversation) return null;
 
-  // Collapsed rail — full-height opaque strip, top slot aligned with the chat header
+  // Collapsed rail — shown for groups/channels; in DMs we reclaim the 56px width
   if (!open) {
+    if (isDirect) return null;
     return (
       <aside
         className={[
-          'echo-sidebar-bg hidden h-full w-14 shrink-0 flex-col items-center border-l border-divider lg:flex',
+          'echo-sidebar-bg echo-border hidden h-full w-14 shrink-0 flex-col items-center border-l lg:flex',
           className,
         ].filter(Boolean).join(' ')}
       >
-        <div className="flex h-12 w-full shrink-0 items-center justify-center border-b border-white/8">
+        <div className="echo-border flex h-14 w-full shrink-0 items-center justify-center border-b">
           <Tooltip>
             <Button
               isIconOnly
@@ -1013,16 +1016,17 @@ export default function ConversationDetailPanel({
   // Expanded drawer — full height of the chat card so the header lines up with the chat header
   return (
     <motion.aside
-      initial={{ x: 16 }}
-      animate={{ x: 0 }}
+      initial={{ x: 24, opacity: 0 }}
+      animate={{ x: 0, opacity: 1 }}
+      exit={{ x: 24, opacity: 0 }}
       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
       className={[
-        'echo-sidebar-bg absolute inset-y-0 right-0 z-20 flex w-full flex-col border-l border-divider shadow-2xl md:static md:z-0 md:w-80 md:shrink-0 md:shadow-none',
+        'echo-sidebar-bg echo-border absolute inset-y-0 right-0 z-20 flex w-full flex-col border-l shadow-2xl md:static md:z-0 md:w-80 md:shrink-0 md:shadow-none',
         className,
       ].filter(Boolean).join(' ')}
     >
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-white/8 px-3">
-        <h3 className="echo-display truncate text-[15px] font-semibold leading-tight">{t('chat.detailTitle')}</h3>
+      <div className="echo-border flex h-14 shrink-0 items-center justify-between border-b px-3">
+        <h3 className="echo-display truncate text-[17px] font-semibold leading-tight">{t('chat.detailTitle')}</h3>
         <Button
           isIconOnly
           size="sm"
@@ -1041,7 +1045,7 @@ export default function ConversationDetailPanel({
         variant="secondary"
         className="flex min-h-0 flex-1 flex-col"
       >
-        <Tabs.ListContainer className="shrink-0 border-b border-white/8 bg-transparent px-2 py-1.5">
+        <Tabs.ListContainer className="echo-border shrink-0 border-b bg-transparent px-2 py-1.5">
           <Tabs.List aria-label={t('chat.detailTitle')} className={tabListClassName}>
             <Tabs.Tab id="info">{t('chat.detailTabInfo')}<Tabs.Indicator /></Tabs.Tab>
             {!isDirect && <Tabs.Tab id="members">{t('chat.memberPanel')}<Tabs.Indicator /></Tabs.Tab>}

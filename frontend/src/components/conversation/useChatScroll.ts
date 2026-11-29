@@ -21,6 +21,7 @@ export default function useChatScroll({
   loadMoreMessages,
 }: UseChatScrollOptions) {
   const [showScrollBtn, setShowScrollBtn] = useState(false);
+  const [newBelowCount, setNewBelowCount] = useState(0);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContentRef = useRef<HTMLDivElement>(null);
@@ -33,7 +34,7 @@ export default function useChatScroll({
   const anchorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevScrollTopRef = useRef(0);
   const prevContentHeightRef = useRef(0);
-  const scrollIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prevLastMsgIdRef = useRef<string | null>(null);
 
   const scrollContainerToBottom = useCallback((smooth = false) => {
     const el = containerRef.current;
@@ -110,7 +111,7 @@ export default function useChatScroll({
       const h = entries[0]?.contentRect.height ?? 0;
       const grew = h > prevContentHeightRef.current + 2;
       prevContentHeightRef.current = h;
-      if (grew && (anchorBottomRef.current || wasAtBottomRef.current)) {
+      if (grew && anchorBottomRef.current) {
         scrollContainerToBottom(false);
       }
     });
@@ -137,6 +138,20 @@ export default function useChatScroll({
     loadMoreMessages();
   }, [loadMoreMessages]);
 
+  // Count incoming messages arriving at the tail while the user is scrolled up
+  useEffect(() => {
+    const last = messages[messages.length - 1];
+    if (!last) {
+      prevLastMsgIdRef.current = null;
+      setNewBelowCount(0);
+      return;
+    }
+    if (prevLastMsgIdRef.current && prevLastMsgIdRef.current !== last.id && !wasAtBottomRef.current && initialLoadRef.current) {
+      setNewBelowCount((n) => n + 1);
+    }
+    prevLastMsgIdRef.current = last.id;
+  }, [messages]);
+
   const handleScroll = useCallback(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -154,11 +169,9 @@ export default function useChatScroll({
     wasAtBottomRef.current = atBottom;
     if (atBottom) {
       setShowScrollBtn(false);
-      if (scrollIdleTimerRef.current) clearTimeout(scrollIdleTimerRef.current);
+      setNewBelowCount(0);
     } else {
       setShowScrollBtn(true);
-      if (scrollIdleTimerRef.current) clearTimeout(scrollIdleTimerRef.current);
-      scrollIdleTimerRef.current = setTimeout(() => setShowScrollBtn(false), 2000);
     }
     // Don't auto-load older messages until the initial scroll-to-bottom completed
     if (!initialLoadRef.current) return;
@@ -168,6 +181,7 @@ export default function useChatScroll({
   }, [hasMoreMessages, loadOlder]);
 
   const scrollToBottom = useCallback(() => {
+    setNewBelowCount(0);
     scrollContainerToBottom(true);
   }, [scrollContainerToBottom]);
 
@@ -176,6 +190,7 @@ export default function useChatScroll({
     messagesContentRef,
     messagesEndRef,
     showScrollBtn,
+    newBelowCount,
     handleScroll,
     scrollToBottom,
     loadOlder,

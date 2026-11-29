@@ -53,12 +53,12 @@ export default function ScreenPicker() {
               key={source.id}
               type="button"
               onClick={() => close(source.id)}
-              className="group flex flex-col gap-1.5 rounded-xl border border-white/10 bg-white/[0.02] p-2 text-left transition-colors hover:border-accent hover:bg-accent-soft focus:outline-none focus-visible:border-accent"
+              className="echo-border group flex flex-col gap-1.5 rounded-xl border bg-ink-850/60 p-2 text-left transition-colors hover:border-accent hover:bg-accent-soft"
             >
               <img
                 src={source.thumbnail}
                 alt=""
-                className="aspect-video w-full rounded-lg bg-black/40 object-contain"
+                className="aspect-video w-full rounded-lg bg-ink-900/80 object-contain"
               />
               <span className="truncate text-xs text-foreground" title={source.name}>
                 {source.name}
@@ -94,7 +94,7 @@ export default function ScreenPicker() {
             <Card className="echo-glass-strong overflow-hidden">
               <Card.Content className="flex max-h-[80vh] flex-col gap-4 overflow-y-auto p-5">
                 <div>
-                  <h2 className="text-base font-semibold text-foreground">
+                  <h2 className="echo-display text-lg font-semibold text-foreground">
                     {t('call.screenPicker.title')}
                   </h2>
                   <p className="text-sm text-muted">{t('call.screenPicker.subtitle')}</p>

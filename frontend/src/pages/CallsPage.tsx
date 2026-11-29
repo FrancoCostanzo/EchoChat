@@ -185,15 +185,15 @@ export default function CallsPage() {
   return (
     <div className="flex h-full flex-col">
       {/* Header — consistent with Contacts / Saved pages */}
-      <div className="flex items-center gap-3 border-b border-black/20 px-5 py-4">
-        <Button isIconOnly size="sm" variant="ghost" className="md:hidden shrink-0" onPress={() => navigate('/chat')}>
+      <div className="echo-border flex items-center gap-3 border-b px-5 py-4">
+        <Button isIconOnly size="sm" variant="ghost" className="lg:hidden shrink-0" onPress={() => navigate('/chat')}>
           <ArrowLeft size={18} />
         </Button>
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/15 text-accent">
+        <div className="echo-accent-fg flex h-9 w-9 items-center justify-center rounded-xl bg-accent/15">
           <Phone size={18} />
         </div>
         <div className="min-w-0">
-          <h1 className="text-base font-semibold leading-tight">{t('call.page.title')}</h1>
+          <h1 className="echo-display text-lg font-semibold leading-tight">{t('call.page.title')}</h1>
           <p className="truncate text-xs text-ink-200">{t('call.page.subtitle')}</p>
         </div>
       </div>

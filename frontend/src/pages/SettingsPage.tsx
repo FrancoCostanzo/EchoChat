@@ -15,7 +15,17 @@ import {
   ToggleButtonGroup,
   Select,
   ListBox,
+  TimeField,
 } from '@heroui/react';
+import {
+  getLocalTimeZone,
+  parseTime,
+  today,
+  type DateValue,
+  type Time,
+} from '@internationalized/date';
+import DateTimePickerField from '@/components/DateTimePickerField';
+import { dateValueToDate, isoToCalendarDateTime } from '@/lib/dates';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Monitor,
@@ -203,7 +213,7 @@ function SettingsOptionButton({
         '[--button-bg-hover:transparent] [--button-bg-pressed:transparent]',
         selected
           ? 'border-accent/55 bg-accent/10 echo-ring-soft text-foreground'
-          : 'border-white/8 bg-ink-800/45 text-ink-100 hover:border-white/14 hover:bg-ink-750/65 hover:text-foreground',
+          : 'echo-border bg-ink-800/45 text-ink-100 hover:border-white/14 hover:bg-ink-750/65 hover:text-foreground',
         isTile
           ? '!flex-col !items-center !justify-center gap-2.5 !px-3 !py-5 min-h-[96px]'
           : '!flex-row !items-center !justify-start gap-3 !px-4 !py-3.5 text-left',
@@ -1058,7 +1068,7 @@ function AppearanceTab() {
               <button
                 key={`${scope}:${scopeKey}`}
                 onClick={() => setPickerOpen({ scope, scopeKey, label })}
-                className="flex w-full items-center gap-3 rounded-xl border border-white/8 bg-ink-800/45 px-4 py-3 text-left transition-colors hover:border-white/14 hover:bg-ink-750/65"
+                className="flex w-full items-center gap-3 rounded-xl border echo-border bg-ink-800/45 px-4 py-3 text-left transition-colors hover:border-white/14 hover:bg-ink-750/65"
               >
                 <WallpaperPreview
                   wallpaper={current}
@@ -1155,13 +1165,9 @@ function AwayCard() {
 
   const activa = !!user?.presence_message;
   const [mensaje, setMensaje] = useState(user?.presence_message || '');
-  // <input type="datetime-local"> quiere "YYYY-MM-DDTHH:mm" en hora local.
-  const [hasta, setHasta] = useState(() => {
-    if (!user?.away_until) return '';
-    const d = new Date(user.away_until);
-    const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
-    return local.toISOString().slice(0, 16);
-  });
+  const [hasta, setHasta] = useState<DateValue | null>(() =>
+    isoToCalendarDateTime(user?.away_until),
+  );
   const [autoReply, setAutoReply] = useState(!!user?.auto_reply_enabled);
   const [guardando, setGuardando] = useState(false);
 
@@ -1171,7 +1177,7 @@ function AwayCard() {
     try {
       const { data } = await usersApi.setAway({
         message: mensaje.trim(),
-        until: hasta ? new Date(hasta).toISOString() : null,
+        until: hasta ? dateValueToDate(hasta).toISOString() : null,
         auto_reply: autoReply,
       });
       updateUser({
@@ -1193,7 +1199,7 @@ function AwayCard() {
     try {
       const { data } = await usersApi.clearAway();
       setMensaje('');
-      setHasta('');
+      setHasta(null);
       setAutoReply(false);
       updateUser({
         presence: data.presence,
@@ -1228,14 +1234,12 @@ function AwayCard() {
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-ink-200">
-            {t('settings.away.until')}
-          </label>
-          <Input
-            type="datetime-local"
+          <DateTimePickerField
+            label={t('settings.away.until')}
             value={hasta}
-            onChange={(e) => setHasta(e.target.value)}
-            className="w-full"
+            minValue={today(getLocalTimeZone())}
+            isClearable
+            onChange={setHasta}
           />
           <p className="mt-1 text-xs text-ink-200">{t('settings.away.untilHint')}</p>
         </div>
@@ -1302,10 +1306,21 @@ function LanguageTab() {
 /** Lunes primero, que es como se lee una semana laboral. */
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-function formatTimeForInput(value: string | null | undefined) {
-  if (!value) return '';
-  const str = String(value);
-  return str.length >= 5 ? str.slice(0, 5) : str;
+function parseTimeSafe(value: string | null | undefined): Time | null {
+  if (!value) return null;
+  try {
+    const str = String(value);
+    return parseTime(str.length >= 5 ? str.slice(0, 5) : str);
+  } catch {
+    return null;
+  }
+}
+
+function formatTimeForApi(value: Time | null): string | null {
+  if (!value) return null;
+  const hh = String(value.hour).padStart(2, '0');
+  const mm = String(value.minute).padStart(2, '0');
+  return `${hh}:${mm}`;
 }
 
 /** Fin del "no molestar" según la opción elegida; null = hasta desactivarlo. */
@@ -1387,7 +1402,7 @@ function PushSettingsCard({
     <SettingsCard icon={Smartphone} title={t('settings.notifications.pushCard.title')}>
       <p className="mb-4 text-xs text-ink-200">{t('settings.notifications.pushCard.desc')}</p>
 
-      <div className="flex flex-col gap-3 rounded-xl border border-white/8 bg-ink-800/45 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl border echo-border bg-ink-800/45 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="text-sm text-foreground">{state === null && !electron ? <Spinner size="sm" /> : statusText}</div>
         {!electron && (
           <div className="flex shrink-0 flex-wrap gap-2">
@@ -1659,16 +1674,16 @@ function NotificationsTab() {
   const updateSettings = useNotificationStore((s) => s.updateSettings);
   const updatePreference = useNotificationStore((s) => s.updatePreference);
 
-  const [quietStart, setQuietStart] = useState('');
-  const [quietEnd, setQuietEnd] = useState('');
+  const [quietStart, setQuietStart] = useState<Time | null>(null);
+  const [quietEnd, setQuietEnd] = useState<Time | null>(null);
   const [savingQuiet, setSavingQuiet] = useState(false);
 
   // Se recarga al entrar: el admin pudo haber cambiado defaults o bloqueos.
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
-    setQuietStart(formatTimeForInput(settings?.quiet_hours_start));
-    setQuietEnd(formatTimeForInput(settings?.quiet_hours_end));
+    setQuietStart(parseTimeSafe(settings?.quiet_hours_start));
+    setQuietEnd(parseTimeSafe(settings?.quiet_hours_end));
   }, [settings?.quiet_hours_start, settings?.quiet_hours_end]);
 
   const save = async (patch: NotificationSettingsRequest) => {
@@ -1749,34 +1764,56 @@ function NotificationsTab() {
       <SettingsCard icon={BellOff} title={t('settings.notifications.quietHours')}>
         <p className="mb-4 text-xs text-ink-200">{t('settings.notifications.quietHoursDesc')}</p>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <div className="flex-1">
-            <label className="mb-1 block text-xs font-medium text-ink-200">
+          <TimeField
+            className="flex-1"
+            fullWidth
+            granularity="minute"
+            hourCycle={24}
+            hideTimeZone
+            value={quietStart}
+            onChange={setQuietStart}
+            aria-label={t('settings.notifications.quietStart')}
+          >
+            <Label className="text-xs font-medium text-ink-200">
               {t('settings.notifications.quietStart')}
-            </label>
-            <Input
-              type="time"
-              value={quietStart}
-              onChange={(e) => setQuietStart(e.target.value)}
-              className="w-full"
-            />
-          </div>
-          <div className="flex-1">
-            <label className="mb-1 block text-xs font-medium text-ink-200">
+            </Label>
+            <TimeField.Group fullWidth variant="secondary">
+              <TimeField.Prefix>
+                <Clock size={14} className="text-ink-300" />
+              </TimeField.Prefix>
+              <TimeField.Input>
+                {(segment) => <TimeField.Segment segment={segment} />}
+              </TimeField.Input>
+            </TimeField.Group>
+          </TimeField>
+          <TimeField
+            className="flex-1"
+            fullWidth
+            granularity="minute"
+            hourCycle={24}
+            hideTimeZone
+            value={quietEnd}
+            onChange={setQuietEnd}
+            aria-label={t('settings.notifications.quietEnd')}
+          >
+            <Label className="text-xs font-medium text-ink-200">
               {t('settings.notifications.quietEnd')}
-            </label>
-            <Input
-              type="time"
-              value={quietEnd}
-              onChange={(e) => setQuietEnd(e.target.value)}
-              className="w-full"
-            />
-          </div>
+            </Label>
+            <TimeField.Group fullWidth variant="secondary">
+              <TimeField.Prefix>
+                <Clock size={14} className="text-ink-300" />
+              </TimeField.Prefix>
+              <TimeField.Input>
+                {(segment) => <TimeField.Segment segment={segment} />}
+              </TimeField.Input>
+            </TimeField.Group>
+          </TimeField>
           <div className="flex shrink-0 gap-2">
             <Button
               variant="secondary"
               isPending={savingQuiet}
               isDisabled={!quietStart || !quietEnd}
-              onPress={() => saveQuietHours(quietStart, quietEnd)}
+              onPress={() => saveQuietHours(formatTimeForApi(quietStart), formatTimeForApi(quietEnd))}
             >
               {t('settings.notifications.saveQuietHours')}
             </Button>
@@ -1838,7 +1875,7 @@ function NotificationsTab() {
                   return (
                     <div
                       key={eventType}
-                      className="flex flex-col gap-3 rounded-xl border border-white/8 bg-ink-800/45 px-4 py-3 md:flex-row md:items-center md:justify-between"
+                      className="flex flex-col gap-3 rounded-xl border echo-border bg-ink-800/45 px-4 py-3 md:flex-row md:items-center md:justify-between"
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
@@ -2024,7 +2061,7 @@ function CallDevicesCard() {
           <DeviceSelect devices={devices} kind="videoinput" label={t('call.devices.camera')} value={prefs.videoinput} onChange={choose} />
           {canChooseSpeaker() && <DeviceSelect devices={devices} kind="audiooutput" label={t('call.devices.speaker')} value={prefs.audiooutput} onChange={choose} />}
 
-          <div className="flex flex-col gap-3 rounded-xl border border-white/8 bg-ink-800/45 p-3 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-3 rounded-xl border echo-border bg-ink-800/45 p-3 sm:flex-row sm:items-center">
             <video
               ref={previewRef}
               autoPlay
@@ -2224,7 +2261,7 @@ export default function SettingsPage() {
         <Button isIconOnly size="sm" variant="ghost" onPress={() => navigate('/chat')}>
           <ArrowLeft size={16} />
         </Button>
-        <h2 className="text-sm font-semibold">{t('settings.title')}</h2>
+        <h2 className="echo-display text-base font-semibold">{t('settings.title')}</h2>
       </div>
 
       {/* Mobile tab navigation */}
@@ -2257,7 +2294,7 @@ export default function SettingsPage() {
             className="w-full px-4 py-4 md:px-6 md:py-6"
           >
             <div className="mb-5 hidden lg:block">
-              <h1 className="text-xl font-bold text-foreground">{t(`settings.tabs.${tab}`)}</h1>
+              <h1 className="echo-display text-2xl font-semibold text-foreground">{t(`settings.tabs.${tab}`)}</h1>
               <p className="mt-0.5 text-sm text-muted">{t(`settings.descriptions.${tab}`)}</p>
             </div>
             <TabContent />

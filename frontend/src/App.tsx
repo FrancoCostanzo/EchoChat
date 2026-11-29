@@ -89,7 +89,7 @@ export default function App() {
 
   return (
     <ConfirmProvider>
-      <Toast.Provider placement="bottom end" maxVisibleToasts={4} width={360} />
+      <Toast.Provider placement="top end" maxVisibleToasts={4} width={360} />
       <DesktopIntegration />
       <PushIntegration />
       <Suspense fallback={<PageLoader />}>

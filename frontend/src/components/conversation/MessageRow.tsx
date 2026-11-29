@@ -52,19 +52,27 @@ function ReactionPill({
   onClick: () => void;
 }) {
   return (
-    <Button
-      variant="ghost"
-      onPress={onClick}
-      className={[
-        'echo-press flex h-auto min-w-0 items-center justify-start gap-1 rounded-full border px-2 py-0.5 text-[12px] font-semibold leading-none',
-        mine
-          ? 'echo-glow-sm border-accent/60 bg-accent/20 text-accent'
-          : 'border-ink-400/40 bg-ink-800/70 text-ink-50 hover:border-accent/50 hover:bg-ink-750',
-      ].join(' ')}
+    <motion.div
+      layout
+      initial={{ opacity: 0, scale: 0.7 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.7 }}
+      transition={{ type: 'spring', stiffness: 460, damping: 24 }}
     >
-      <span className="text-[14px]">{emoji}</span>
-      <span>{count}</span>
-    </Button>
+      <Button
+        variant="ghost"
+        onPress={onClick}
+        className={[
+          'echo-press flex h-auto min-w-0 items-center justify-start gap-1 rounded-full border px-2 py-0.5 text-[12px] font-semibold leading-none',
+          mine
+            ? 'echo-glow-sm echo-accent-fg border-accent/60 bg-accent/20'
+            : 'border-ink-400/40 bg-ink-800/70 text-ink-50 hover:border-accent/50 hover:bg-ink-750',
+        ].join(' ')}
+      >
+        <span className="text-[14px]">{emoji}</span>
+        <span>{count}</span>
+      </Button>
+    </motion.div>
   );
 }
 
@@ -445,7 +453,7 @@ const MessageRow = memo(function MessageRow({ message, isOwn, isDirect, isFirstI
             type="button"
             onClick={() => onOpenThread(message)}
             className={[
-              'echo-press mt-1 flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-0.5 text-[12px] font-semibold text-accent transition-colors hover:border-accent/70 hover:bg-accent/20',
+              'echo-press echo-accent-fg mt-1 flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-0.5 text-[12px] font-semibold transition-colors hover:border-accent/70 hover:bg-accent/20',
               isOwn ? 'self-end' : 'self-start',
             ].join(' ')}
           >
@@ -457,15 +465,17 @@ const MessageRow = memo(function MessageRow({ message, isOwn, isDirect, isFirstI
         {/* Reactions */}
         {!message.is_deleted && message.reactions?.length > 0 && (
           <div className={['mt-1 flex flex-wrap gap-1', isOwn ? 'justify-end' : 'justify-start'].join(' ')}>
-            {message.reactions.map((r, i) => (
-              <ReactionPill
-                key={i}
-                emoji={r.emoji}
-                count={r.count}
-                mine={Boolean(Array.isArray(r.user_ids) && currentUserId && r.user_ids.includes(currentUserId))}
-                onClick={() => onReact(message.id, r.emoji)}
-              />
-            ))}
+            <AnimatePresence initial={false}>
+              {message.reactions.map((r) => (
+                <ReactionPill
+                  key={r.emoji}
+                  emoji={r.emoji}
+                  count={r.count}
+                  mine={Boolean(Array.isArray(r.user_ids) && currentUserId && r.user_ids.includes(currentUserId))}
+                  onClick={() => onReact(message.id, r.emoji)}
+                />
+              ))}
+            </AnimatePresence>
             <button
               type="button"
               onClick={openMenu}

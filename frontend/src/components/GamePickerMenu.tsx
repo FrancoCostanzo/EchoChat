@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { Button, Tooltip, toast } from '@heroui/react';
+import { Button, Input, Tooltip, toast } from '@heroui/react';
 import { Gamepad2, Grid3x3, Scissors, Skull, ArrowLeft } from 'lucide-react';
 import { gamesApi } from '@/lib/endpoints';
 
@@ -123,15 +123,16 @@ export default function GamePickerMenu({ conversationId, disabled, open, onOpenC
                   <ArrowLeft size={13} /> {t('common.back')}
                 </button>
                 <p className="text-[13px] font-medium text-ink-100">{t('hangman.wordPrompt')}</p>
-                <input
+                <Input
                   ref={wordInputRef}
+                  fullWidth
+                  variant="secondary"
                   value={word}
                   onChange={(e) => setWord(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') submitWord(); }}
                   placeholder={t('hangman.wordPlaceholder')}
                   maxLength={20}
                   autoComplete="off"
-                  className="w-full rounded-lg border border-ink-400/40 bg-ink-900 px-2.5 py-1.5 text-[14px] text-foreground outline-none focus:border-accent/60"
                 />
                 <p className="text-[11px] text-ink-200">{t('hangman.wordHint')}</p>
                 <Button

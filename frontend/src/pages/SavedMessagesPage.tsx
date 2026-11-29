@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Button, Card } from '@heroui/react';
-import { Bookmark, BookmarkX, Hash, MessageSquare } from 'lucide-react';
+import { ArrowLeft, Bookmark, BookmarkX, Hash, MessageSquare } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { messagesApi } from '@/lib/endpoints';
 import { listItemEntry } from '@/lib/motion';
@@ -49,12 +49,15 @@ export default function SavedMessagesPage() {
   return (
     <div className="flex h-full flex-col">
       {/* Header */}
-      <div className="flex items-center gap-3 border-b border-black/20 px-5 py-4">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent/15 text-accent">
+      <div className="echo-border flex items-center gap-3 border-b px-5 py-4">
+        <Button isIconOnly size="sm" variant="ghost" className="lg:hidden shrink-0" onPress={() => navigate('/chat')}>
+          <ArrowLeft size={18} />
+        </Button>
+        <div className="echo-accent-fg flex h-9 w-9 items-center justify-center rounded-xl bg-accent/15">
           <Bookmark size={18} />
         </div>
         <div className="min-w-0">
-          <h1 className="text-base font-semibold leading-tight">{t('saved.title')}</h1>
+          <h1 className="echo-display text-lg font-semibold leading-tight">{t('saved.title')}</h1>
           <p className="truncate text-xs text-ink-200">{t('saved.subtitle')}</p>
         </div>
       </div>
@@ -119,7 +122,7 @@ export default function SavedMessagesPage() {
                     isIconOnly
                     size="sm"
                     variant="ghost"
-                    className="h-8 w-8 min-w-0 text-ink-200 opacity-0 transition-opacity group-hover:opacity-100"
+                    className="h-8 w-8 min-w-0 text-ink-200 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                     aria-label={t('saved.remove')}
                     onPress={() => handleUnsave(m.id)}
                   >

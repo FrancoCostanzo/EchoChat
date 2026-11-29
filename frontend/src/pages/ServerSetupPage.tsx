@@ -54,7 +54,7 @@ export default function ServerSetupPage() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
             <div className="flex flex-col items-center gap-2 pb-1 text-center">
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft">
-                <Server className="h-6 w-6 text-accent" />
+                <Server className="echo-accent-fg h-6 w-6" />
               </div>
               <p className="text-sm text-muted">{t('server.prompt')}</p>
             </div>
@@ -94,7 +94,14 @@ export default function ServerSetupPage() {
             </TextField>
 
             <Button type="submit" fullWidth isDisabled={!url.trim() || loading}>
-              {loading ? <Spinner size="sm" /> : t('server.connect')}
+              {loading ? (
+                <span className="flex items-center gap-2">
+                  <Spinner size="sm" />
+                  <span>{t('connection.reconnecting')}</span>
+                </span>
+              ) : (
+                t('server.connect')
+              )}
             </Button>
 
             <p className="text-center text-xs text-muted">{t('server.hint')}</p>

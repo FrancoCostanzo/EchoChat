@@ -84,19 +84,19 @@
     var(--accent) 55%,
     color-mix(in oklch, var(--accent), black 12%) 100%);
 
-  /* Elevation scale — tinted color shadows (Spatial Canvas, not flat black) */
+  /* Elevation scale — tinted color shadows (Spatial Canvas, derived from active --accent) */
   --shadow-e1:
     0 1px 2px rgb(11 13 20 / 0.5),
     0 0 0 1px rgb(255 255 255 / 0.04);
   --shadow-e2:
-    0 4px 16px -4px rgb(124 92 255 / 0.12),
+    0 4px 16px -4px color-mix(in oklch, var(--accent) 16%, transparent),
     0 2px 6px rgb(11 13 20 / 0.35),
     0 0 0 1px rgb(255 255 255 / 0.06);
   --shadow-e3:
-    0 8px 32px rgb(124 92 255 / 0.15),
+    0 8px 32px color-mix(in oklch, var(--accent) 18%, transparent),
     0 12px 40px -12px rgb(11 13 20 / 0.55),
     0 0 0 1px rgb(255 255 255 / 0.07);
-  --shadow-glow-accent: 0 8px 32px rgb(124 92 255 / 0.22);
+  --shadow-glow-accent: 0 8px 32px color-mix(in oklch, var(--accent) 26%, transparent);
 
   /* Motion */
   --ease-echo: cubic-bezier(0.22, 1, 0.36, 1);
@@ -182,9 +182,9 @@
   body {
     background-color: var(--echo-bg-canvas);
     background-image:
-      radial-gradient(70rem 70rem at 8% -15%, rgb(124 92 255 / 0.18), transparent 62%),
+      radial-gradient(70rem 70rem at 8% -15%, color-mix(in oklch, var(--accent) 22%, transparent), transparent 62%),
       radial-gradient(55rem 55rem at 102% 5%, rgb(61 220 151 / 0.06), transparent 58%),
-      radial-gradient(60rem 60rem at 85% 110%, rgb(124 92 255 / 0.1), transparent 60%);
+      radial-gradient(60rem 60rem at 85% 110%, color-mix(in oklch, var(--accent) 13%, transparent), transparent 60%);
     background-attachment: fixed;
     color: var(--echo-text-primary);
     font-size: 16px;
@@ -202,9 +202,18 @@
   html:not(.dark) body {
     background-color: var(--echo-bg-canvas);
     background-image:
-      radial-gradient(70rem 70rem at 8% -15%, rgb(102 68 232 / 0.1), transparent 62%),
+      radial-gradient(70rem 70rem at 8% -15%, color-mix(in oklch, var(--accent) 12%, transparent), transparent 62%),
       radial-gradient(55rem 55rem at 102% 5%, rgb(15 169 104 / 0.06), transparent 58%),
-      radial-gradient(60rem 60rem at 85% 110%, rgb(102 68 232 / 0.07), transparent 60%);
+      radial-gradient(60rem 60rem at 85% 110%, color-mix(in oklch, var(--accent) 8%, transparent), transparent 60%);
+  }
+
+  /* Accessible keyboard focus ring in Spatial Canvas accent */
+  :focus-visible {
+    outline: 2px solid color-mix(in oklch, var(--accent) 85%, white 10%);
+    outline-offset: 2px;
+  }
+  :focus:not(:focus-visible) {
+    outline: none;
   }
 
   /* Smooth scrollbars */
@@ -437,16 +446,28 @@
   }
   html:not(.dark) .echo-e2 {
     box-shadow:
-      0 4px 16px -4px rgb(102 68 232 / 0.1),
+      0 4px 16px -4px color-mix(in oklch, var(--accent) 12%, transparent),
       0 2px 6px rgb(26 26 46 / 0.08),
       0 0 0 1px rgb(0 0 0 / 0.04);
   }
   html:not(.dark) .echo-e3 {
     box-shadow:
-      0 8px 28px rgb(102 68 232 / 0.12),
+      0 8px 28px color-mix(in oklch, var(--accent) 14%, transparent),
       0 12px 32px -12px rgb(26 26 46 / 0.1),
       0 0 0 1px rgb(0 0 0 / 0.05);
   }
+
+  /* Desktop integrated titlebar drag helpers */
+  .echo-drag {
+    -webkit-app-region: drag;
+    user-select: none;
+  }
+  .echo-no-drag {
+    -webkit-app-region: no-drag;
+  }
+
+  /* Semantic hairline border that adapts to dark & light modes */
+  .echo-border { border-color: var(--panel-border); }
 
   /* Display hierarchy — Clash Display with tight tracking. Headers only. */
   .echo-display {
@@ -552,13 +573,16 @@
 
 /* Respect reduced motion: drop glow/lift transitions and decorative loops */
 @media (prefers-reduced-motion: reduce) {
-  .echo-press, .echo-lift, .echo-composer { transition: none; }
+  .echo-press, .echo-lift, .echo-composer, .echo-pill { transition: none; }
   .echo-composer:focus-within,
   .echo-composer-focused { transform: none; }
   .echo-typing-dot { animation: none; }
   .echo-fade-in { animation: none; }
   .echo-shimmer { animation: none; }
   .send-btn.send-btn--pulse { animation: none; }
+  .send-btn:not(:disabled):hover .send-svg-wrapper { animation: none; }
+  .send-btn:not(:disabled):hover .send-icon,
+  .send-btn:not(:disabled):hover .send-label { transform: none; }
   .echo-auth-ring { animation: none; opacity: 0.16; transform: scale(1); }
   .echo-auth-orb--accent, .echo-auth-orb--energy { animation: none; }
   .echo-mobile-pane { animation: none; }
@@ -586,6 +610,15 @@
   );
   background-size: 200% 100%;
   animation: echo-shimmer 1.4s ease-in-out infinite;
+}
+html:not(.dark) .echo-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--color-ink-850) 0%,
+    var(--color-ink-750) 50%,
+    var(--color-ink-850) 100%
+  );
+  background-size: 200% 100%;
 }
 
 @keyframes echo-typing {
@@ -663,11 +696,6 @@
     display: block;
   }
 }
-@media (max-width: 639px) {
-  .send-btn:not(:disabled):hover .send-icon {
-    transform: rotate(45deg) scale(1.1);
-  }
-}
 .send-btn .send-icon {
   display: block;
   transform-origin: center center;
@@ -676,11 +704,18 @@
 .send-btn:not(:disabled):hover .send-svg-wrapper {
   animation: send-fly 0.6s ease-in-out infinite alternate;
 }
-.send-btn:not(:disabled):hover .send-icon {
-  transform: translateX(1.2em) rotate(45deg) scale(1.1);
+@media (max-width: 639px) {
+  .send-btn:not(:disabled):hover .send-icon {
+    transform: rotate(45deg) scale(1.1);
+  }
 }
-.send-btn:not(:disabled):hover .send-label {
-  transform: translateX(5em);
+@media (min-width: 640px) {
+  .send-btn:not(:disabled):hover .send-icon {
+    transform: translateX(1.2em) rotate(45deg) scale(1.1);
+  }
+  .send-btn:not(:disabled):hover .send-label {
+    transform: translateX(5em);
+  }
 }
 .send-btn:not(:disabled):active {
   transform: scale(0.92);

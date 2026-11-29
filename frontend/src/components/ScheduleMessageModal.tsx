@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Modal, Button, Input, Spinner, toast } from '@heroui/react';
+import { getLocalTimeZone, today, type DateValue } from '@internationalized/date';
 import { CalendarClock, Trash2, AlertCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { scheduledApi } from '@/lib/endpoints';
-import { formatFullTime } from '@/lib/dates';
+import {
+  formatFullTime,
+  dateToCalendarDateTime,
+  dateValueToDate,
+} from '@/lib/dates';
+import DateTimePickerField from './DateTimePickerField';
 import type { ScheduledMessageResponse } from '@/types/scheduled';
 
 /* ─────────────────────────────────────────────────────────
@@ -13,18 +19,12 @@ import type { ScheduledMessageResponse } from '@/types/scheduled';
    que es el único lugar donde se puede cancelar.
    ───────────────────────────────────────────────────────── */
 
-/** <input type="datetime-local"> quiere "YYYY-MM-DDTHH:mm" en hora local. */
-function paraInput(fecha: Date): string {
-  const local = new Date(fecha.getTime() - fecha.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 16);
-}
-
 /** Sugerencia inicial: mañana a las 9. */
-function sugerenciaInicial(): string {
+function sugerenciaInicial(): DateValue {
   const d = new Date();
   d.setDate(d.getDate() + 1);
   d.setHours(9, 0, 0, 0);
-  return paraInput(d);
+  return dateToCalendarDateTime(d);
 }
 
 interface ScheduleMessageModalProps {
@@ -46,7 +46,8 @@ export default function ScheduleMessageModal({
 }: ScheduleMessageModalProps) {
   const { t } = useTranslation();
   const [body, setBody] = useState(initialBody);
-  const [cuando, setCuando] = useState(sugerenciaInicial);
+  const [cuando, setCuando] = useState<DateValue | null>(sugerenciaInicial);
+  const [minimo, setMinimo] = useState<DateValue>(() => today(getLocalTimeZone()));
   const [busy, setBusy] = useState(false);
   // La validación se calcula al cambiar la fecha, no en el render: leer el reloj
   // mientras se pinta es impuro (y el linter lo marca).
@@ -72,25 +73,26 @@ export default function ScheduleMessageModal({
     if (!isOpen) return;
     setBody(initialBody);
     setCuando(sugerenciaInicial());
+    setMinimo(today(getLocalTimeZone()));
     setEnElPasado(false);
     void cargarPendientes();
   }, [isOpen, initialBody, cargarPendientes]);
 
-  const cambiarCuando = (valor: string) => {
+  const cambiarCuando = (valor: DateValue | null) => {
     setCuando(valor);
-    setEnElPasado(!!valor && new Date(valor).getTime() <= Date.now());
+    setEnElPasado(!!valor && dateValueToDate(valor).getTime() <= Date.now());
   };
 
   const puedeEnviar = body.trim().length > 0 && !!cuando && !enElPasado;
 
   const programar = async () => {
-    if (!puedeEnviar || busy) return;
+    if (!puedeEnviar || !cuando || busy) return;
     setBusy(true);
     try {
       await scheduledApi.schedule({
         conversation_id: conversationId,
         body: body.trim(),
-        scheduled_at: new Date(cuando).toISOString(),
+        scheduled_at: dateValueToDate(cuando).toISOString(),
       });
       toast.success(t('schedule.scheduled'));
       onScheduled?.();
@@ -137,8 +139,13 @@ export default function ScheduleMessageModal({
               </div>
 
               <div className="flex flex-col gap-1">
-                <label className="text-xs font-medium text-ink-200">{t('schedule.when')}</label>
-                <Input type="datetime-local" value={cuando} onChange={(e) => cambiarCuando(e.target.value)} />
+                <DateTimePickerField
+                  label={t('schedule.when')}
+                  value={cuando}
+                  minValue={minimo}
+                  isInvalid={enElPasado}
+                  onChange={cambiarCuando}
+                />
                 {enElPasado && (
                   <span className="flex items-center gap-1 text-xs text-danger">
                     <AlertCircle size={12} /> {t('schedule.pastDate')}

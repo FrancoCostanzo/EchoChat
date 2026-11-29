@@ -1,5 +1,10 @@
 import { formatDistanceToNow, isToday, isYesterday, format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import {
+  CalendarDateTime,
+  getLocalTimeZone,
+  type DateValue,
+} from '@internationalized/date';
 
 export function formatMessageTime(dateStr: string | null | undefined): string {
   if (!dateStr) return '';
@@ -34,4 +39,25 @@ export function formatRelative(dateStr: string | null | undefined): string {
   const date = new Date(dateStr);
   if (isNaN(date.getTime())) return '';
   return formatDistanceToNow(date, { addSuffix: true, locale: es });
+}
+
+export function dateToCalendarDateTime(d: Date): CalendarDateTime {
+  return new CalendarDateTime(
+    d.getFullYear(),
+    d.getMonth() + 1,
+    d.getDate(),
+    d.getHours(),
+    d.getMinutes(),
+  );
+}
+
+export function isoToCalendarDateTime(iso: string | null | undefined): CalendarDateTime | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  return dateToCalendarDateTime(d);
+}
+
+export function dateValueToDate(v: DateValue): Date {
+  return v.toDate(getLocalTimeZone());
 }

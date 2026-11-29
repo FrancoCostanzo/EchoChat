@@ -7,7 +7,8 @@ import type { MenuAction, ContextMenuPos } from '@/components/conversation/share
 /* ─────────────────────────────────────────────────────────
    MessageContextMenu — right-click / long-press action menu.
    Rendered in a portal, positioned at the cursor and clamped
-   to the viewport. Closes on outside-click, Escape, scroll/resize.
+   to the viewport with dynamic transformOrigin and arrow-key
+   navigation. Closes on outside-click, Escape, scroll/resize.
    ───────────────────────────────────────────────────────── */
 export default function MessageContextMenu({
   pos,
@@ -23,7 +24,7 @@ export default function MessageContextMenu({
   items: (MenuAction | false | null | undefined)[];
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [coords, setCoords] = useState({ left: pos.x, top: pos.y, ready: false });
+  const [coords, setCoords] = useState({ left: pos.x, top: pos.y, origin: 'top left', ready: false });
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -32,15 +33,37 @@ export default function MessageContextMenu({
     const pad = 8;
     let left = pos.x;
     let top = pos.y;
-    if (left + width + pad > window.innerWidth) left = window.innerWidth - width - pad;
-    if (top + height + pad > window.innerHeight) top = Math.max(pad, pos.y - height);
+    let originX = 'left';
+    let originY = 'top';
+    if (left + width + pad > window.innerWidth) {
+      left = window.innerWidth - width - pad;
+      originX = 'right';
+    }
+    if (top + height + pad > window.innerHeight) {
+      top = Math.max(pad, pos.y - height);
+      originY = 'bottom';
+    }
     if (left < pad) left = pad;
     if (top < pad) top = pad;
-    setCoords({ left, top, ready: true });
+    setCoords({ left, top, origin: `${originY} ${originX}`, ready: true });
   }, [pos]);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+      const buttons = Array.from(ref.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? []);
+      if (buttons.length === 0) return;
+      e.preventDefault();
+      const idx = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      if (e.key === 'Home') buttons[0].focus();
+      else if (e.key === 'End') buttons[buttons.length - 1].focus();
+      else if (e.key === 'ArrowDown') buttons[(idx + 1) % buttons.length].focus();
+      else if (e.key === 'ArrowUp') buttons[(idx - 1 + buttons.length) % buttons.length].focus();
+    };
     const onPointerDown = (e: PointerEvent) => {
       if (ref.current?.contains(e.target as Node)) return;
       onClose();
@@ -62,11 +85,12 @@ export default function MessageContextMenu({
       <div className="pointer-events-none fixed inset-0 z-80" aria-hidden />
       <motion.div
         ref={ref}
+        role="menu"
         initial={{ opacity: 0, scale: 0.92, y: 6 }}
         animate={{ opacity: coords.ready ? 1 : 0, scale: coords.ready ? 1 : 0.92, y: coords.ready ? 0 : 6 }}
         exit={{ opacity: 0, scale: 0.95, y: 4, transition: { duration: 0.12, ease: 'easeIn' } }}
         transition={SPRING_BOUNCY}
-        style={{ left: coords.left, top: coords.top, transformOrigin: 'top left' }}
+        style={{ left: coords.left, top: coords.top, transformOrigin: coords.origin }}
         className="echo-glass-strong pointer-events-auto fixed z-80 w-56 overflow-hidden rounded-2xl p-1.5"
       >
         {/* Quick reactions */}
@@ -75,20 +99,22 @@ export default function MessageContextMenu({
             <button
               key={em}
               type="button"
+              aria-label={em}
               onClick={() => onEmoji(em)}
-              className="echo-press flex h-9 w-9 items-center justify-center rounded-full text-lg hover:bg-white/10"
+              className="echo-press flex h-9 w-9 items-center justify-center rounded-full text-lg transition-transform duration-150 ease-[var(--ease-spring)] hover:scale-125 hover:bg-ink-750/80"
             >
               {em}
             </button>
           ))}
         </div>
-        <div className="mb-1 h-px bg-white/10" />
+        <div className="mb-1 h-px bg-[var(--panel-border)]" />
         {/* Actions */}
         {items.map((it) =>
           it ? (
             <button
               key={it.key}
               type="button"
+              role="menuitem"
               onClick={it.onClick}
               className={[
                 'echo-press flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-colors',

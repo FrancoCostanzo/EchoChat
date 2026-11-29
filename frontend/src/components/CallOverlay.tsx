@@ -552,18 +552,28 @@ function ControlButton({ active, onPress, on, off, label, highlightWhenActive = 
 
 export default function CallOverlay() {
   const status = useCallStore((s) => s.status);
-  if (status === 'idle') return null;
 
   const overlay = (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <AnimatePresence mode="wait">
-        {status === 'incoming' ? (
-          <IncomingCall key="incoming" />
-        ) : (
-          <ActiveCall key="active" />
-        )}
-      </AnimatePresence>
-    </div>
+    <AnimatePresence>
+      {status !== 'idle' && (
+        <motion.div
+          key="call-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+        >
+          <AnimatePresence mode="wait">
+            {status === 'incoming' ? (
+              <IncomingCall key="incoming" />
+            ) : (
+              <ActiveCall key="active" />
+            )}
+          </AnimatePresence>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 
   return createPortal(overlay, document.body);

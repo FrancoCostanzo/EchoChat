@@ -1429,5 +1429,10 @@
     "noResults": "Ninguém encontrado",
     "message": "Enviar mensagem",
     "unknown": "Contato"
+  },
+  "connection": {
+    "reconnecting": "Reconectando ao servidor…",
+    "offline": "Sem conexão com o servidor",
+    "retry": "Tentar novamente"
   }
 }

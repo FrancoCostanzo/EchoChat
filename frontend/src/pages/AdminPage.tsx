@@ -2092,8 +2092,8 @@ export default function AdminPage() {
         <Button isIconOnly size="sm" variant="ghost" onPress={() => navigate('/chat')}>
           <ArrowLeft size={16} />
         </Button>
-        <Shield size={16} className="text-accent" />
-        <h2 className="text-sm font-semibold">{t('admin.title')}</h2>
+        <Shield size={16} className="echo-accent-fg" />
+        <h2 className="echo-display text-base font-semibold">{t('admin.title')}</h2>
       </div>
 
       {/* Mobile tab nav */}
@@ -2125,7 +2125,7 @@ export default function AdminPage() {
           >
             {/* Desktop header */}
             <div className="mb-5 hidden lg:block">
-              <h1 className="text-xl font-bold text-foreground">{t(`admin.sections.${section}`)}</h1>
+              <h1 className="echo-display text-2xl font-semibold text-foreground">{t(`admin.sections.${section}`)}</h1>
               <p className="mt-0.5 text-sm text-muted">{t(`admin.descriptions.${section}`)}</p>
             </div>
 

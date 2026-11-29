@@ -418,7 +418,7 @@ function PageHeader({
   backLabel?: string;
 }) {
   return (
-    <div className="flex items-center gap-3 border-b border-black/20 px-5 py-4">
+    <div className="echo-border flex items-center gap-3 border-b px-5 py-4">
       {onBack && (
         <Button
           isIconOnly
@@ -431,11 +431,11 @@ function PageHeader({
           <ArrowLeft size={18} />
         </Button>
       )}
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent">
+      <div className="echo-accent-fg flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent/15">
         <Icon size={18} />
       </div>
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-base font-semibold leading-tight">{title}</h1>
+        <h1 className="echo-display truncate text-lg font-semibold leading-tight">{title}</h1>
         {subtitle ? <p className="truncate text-xs text-ink-200">{subtitle}</p> : null}
       </div>
       {trailing}
@@ -1037,7 +1037,7 @@ function BroadcastDetail({
                         </DatePicker.Trigger>
                       </DateField.Suffix>
                     </DateField.Group>
-                    <DatePicker.Popover className="flex flex-col gap-3 p-3">
+                    <DatePicker.Popover className="flex max-w-none flex-col gap-3 p-3">
                       <Calendar aria-label={t('broadcasts.scheduleOptional')}>
                         <Calendar.Header>
                           <Calendar.YearPickerTrigger>

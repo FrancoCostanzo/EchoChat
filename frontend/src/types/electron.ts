@@ -93,6 +93,8 @@ export interface ElectronAPI {
   setBadgeCount: (count: number, description: string) => void;
 
   isWindowFocused: () => Promise<boolean>;
+  /** Sincroniza el tema claro/oscuro con el chrome de la ventana y nativeTheme. */
+  setTheme?: (mode: 'light' | 'dark' | 'system', resolved: 'light' | 'dark') => void;
   /** Devuelve la función para desuscribirse. */
   onWindowFocusChange: (callback: (focused: boolean) => void) => () => void;
   /** Devuelve la función para desuscribirse. */

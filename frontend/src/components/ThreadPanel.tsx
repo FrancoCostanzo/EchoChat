@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Button, Spinner } from '@heroui/react';
+import { Button } from '@heroui/react';
 import { X, Paperclip, MessageSquareText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { messagesApi } from '@/lib/endpoints';
@@ -149,13 +149,13 @@ export default function ThreadPanel({ root, conversationId, onClose }: ThreadPan
       animate={{ x: 0, opacity: 1 }}
       exit={{ x: '100%', opacity: 0.6 }}
       transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-      className="absolute inset-y-0 right-0 z-20 flex w-full flex-col border-l border-black/30 bg-ink-800 shadow-2xl md:static md:z-0 md:w-80 md:shrink-0"
+      className="echo-sidebar-bg echo-border absolute inset-y-0 right-0 z-20 flex w-full flex-col border-l shadow-2xl md:static md:z-0 md:w-80 md:shrink-0"
     >
       {/* Header */}
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-black/20 px-4 shadow-sm">
+      <div className="echo-border flex h-14 shrink-0 items-center justify-between border-b px-4">
         <div className="flex items-center gap-2">
-          <MessageSquareText size={16} className="text-ink-100" />
-          <h3 className="text-[15px] font-semibold">{t('chat.thread')}</h3>
+          <MessageSquareText size={16} className="echo-accent-fg" />
+          <h3 className="echo-display text-[17px] font-semibold">{t('chat.thread')}</h3>
         </div>
         <Button
           isIconOnly
@@ -179,12 +179,20 @@ export default function ThreadPanel({ root, conversationId, onClose }: ThreadPan
               ? t('chat.threadReplies', { count: replies.length })
               : t('chat.thread')}
           </span>
-          <div className="h-px flex-1 bg-white/10" />
+          <div className="h-px flex-1 bg-ink-500/40" />
         </div>
 
         {loading ? (
-          <div className="flex justify-center py-8">
-            <Spinner size="sm" />
+          <div className="flex flex-col gap-3 px-2 py-3" role="status" aria-label={t('common.loading')}>
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="flex items-start gap-2.5" style={{ opacity: 1 - i * 0.2 }}>
+                <div className="echo-shimmer h-7 w-7 shrink-0 rounded-full" />
+                <div className="flex flex-1 flex-col gap-1.5 pt-0.5">
+                  <div className="echo-shimmer h-2.5 w-24 rounded-full" />
+                  <div className="echo-shimmer h-3 w-4/5 rounded-full" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : replies.length === 0 ? (
           <p className="px-4 py-8 text-center text-[13px] text-ink-200">
@@ -201,7 +209,7 @@ export default function ThreadPanel({ root, conversationId, onClose }: ThreadPan
       </div>
 
       {/* Composer */}
-      <div className="border-t border-black/20 p-3">
+      <div className="echo-border border-t p-3">
         <div className="echo-glass flex min-w-0 items-center gap-1 overflow-hidden rounded-xl px-1 pb-1 pt-1 transition-shadow focus-within:ring-2 focus-within:ring-accent/55 sm:gap-2">
           <DynamicMessageInput
             ref={inputRef}

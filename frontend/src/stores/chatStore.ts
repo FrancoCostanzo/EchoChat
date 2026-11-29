@@ -226,7 +226,29 @@ export const useChatStore = create<ChatState>()((set, get) => ({
       if (message.conversation_id === state.activeConversationId) {
         const exists = state.messages.some((m) => m.id === message.id);
         if (!exists) {
-          set({ messages: [...state.messages, { ...message, _animateIn: true }] });
+          // Si es un mensaje propio todavía en vuelo (`_status === 'sending'`),
+          // reconciliarlo en su lugar conservando `_tempId` para evitar burbuja
+          // duplicada y desmontaje/remontaje a mitad de la animación de entrada.
+          const pendingIdx = isOwn
+            ? state.messages.findIndex(
+                (m) =>
+                  m._status === 'sending' &&
+                  m.conversation_id === message.conversation_id &&
+                  m.type === message.type &&
+                  (m.type === 'media' || (m.body ?? '') === (message.body ?? '')),
+              )
+            : -1;
+
+          if (pendingIdx !== -1) {
+            const pending = state.messages[pendingIdx];
+            set({
+              messages: state.messages.map((m, idx) =>
+                idx === pendingIdx ? { ...message, _tempId: pending._tempId ?? pending.id, _status: 'sent' } : m,
+              ),
+            });
+          } else {
+            set({ messages: [...state.messages, { ...message, _animateIn: true }] });
+          }
           // Auto-mark as read since the user is actively viewing this conversation
           const currentUser = state.activeUserId;
           if (message.sender_id !== currentUser) {
@@ -688,12 +710,23 @@ export const useChatStore = create<ChatState>()((set, get) => ({
     try {
       const res = await messagesApi.send(apiData);
       const realMsg = res.data;
-      // Remove any socket-added duplicate then replace temp with real message
-      set((state) => ({
-        messages: state.messages
-          .filter((m) => m.id !== realMsg.id)
-          .map((m) => (m.id === tempId ? { ...realMsg, _status: 'sent' } : m)),
-      }));
+      // Conservar `_tempId` como key estable para que React no desmonte ni
+      // reinicie la animación de entrada al confirmarse el envío.
+      set((state) => {
+        const alreadyReconciled = state.messages.some((m) => m.id === realMsg.id && m._tempId === tempId);
+        if (alreadyReconciled) {
+          return {
+            messages: state.messages.map((m) =>
+              m.id === realMsg.id ? { ...m, ...realMsg, _tempId: tempId, _status: 'sent' } : m,
+            ),
+          };
+        }
+        return {
+          messages: state.messages
+            .filter((m) => m.id !== realMsg.id)
+            .map((m) => (m.id === tempId ? { ...realMsg, _tempId: tempId, _status: 'sent' } : m)),
+        };
+      });
       return realMsg;
     } catch (err) {
       set((state) => ({
@@ -719,7 +752,7 @@ export const useChatStore = create<ChatState>()((set, get) => ({
       set((state) => ({
         messages: state.messages
           .filter((m) => m.id !== realMsg.id)
-          .map((m) => (m.id === tempId ? { ...realMsg, _status: 'sent' } : m)),
+          .map((m) => (m.id === tempId ? { ...realMsg, _tempId: tempId, _status: 'sent' } : m)),
       }));
     } catch {
       set((state) => ({

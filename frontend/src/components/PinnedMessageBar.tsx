@@ -27,7 +27,7 @@ export default function PinnedMessageBar({ message, onJump, onUnpin }: PinnedMes
           animate={{ opacity: 1, height: 'auto' }}
           exit={{ opacity: 0, height: 0 }}
           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-          className="relative z-10 overflow-hidden border-b border-white/8 bg-ink-800/70 backdrop-blur-xl"
+          className="echo-border relative z-10 overflow-hidden border-b bg-ink-800/70 backdrop-blur-xl"
         >
           <div className="flex items-center gap-3 px-3 py-1.5 text-[13px] md:px-4">
             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">

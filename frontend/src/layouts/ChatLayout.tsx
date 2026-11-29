@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect, type MouseEvent as ReactMouseEvent } from 'react';
+import { useState, useCallback, useRef, useEffect, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Button, InputGroup, TextField, Tooltip } from '@heroui/react';
@@ -41,6 +41,8 @@ import ServerOrbitDock from '@/components/ServerOrbitDock';
 import CommandPalette from '@/components/CommandPalette';
 import CanvasPanel from '@/components/CanvasPanel';
 import CallOverlay from '@/components/CallOverlay';
+import ConnectionBanner from '@/components/ConnectionBanner';
+import DesktopTitleBar from '@/components/DesktopTitleBar';
 import { formatMessageTime } from '@/lib/dates';
 import type { ConversationResponse } from '@/types/conversation';
 
@@ -159,6 +161,7 @@ function ConversationItem({
 
   return (
     <motion.button
+      layout="position"
       onClick={onClick}
       initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
@@ -328,7 +331,10 @@ function UserPanel() {
 function ChatSidebar() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { conversations, activeConversationId, typingUsers } = useChatStore();
+  const conversations = useChatStore((s) => s.conversations);
+  const activeConversationId = useChatStore((s) => s.activeConversationId);
+  const typingUsers = useChatStore((s) => s.typingUsers);
+  const loadingConversations = useChatStore((s) => s.loadingConversations);
   const selfId = useAuthStore((s) => s.user?.id);
   const [search, setSearch] = useState('');
 
@@ -367,10 +373,10 @@ function ChatSidebar() {
   return (
     <div className="echo-sidebar-bg flex h-full w-full flex-col">
       {/* Header */}
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-white/5 px-4 shadow-sm">
+      <div className="echo-border flex h-14 shrink-0 items-center justify-between border-b px-4">
         <div className="flex items-center gap-2 min-w-0">
-          <MessageSquare size={18} className="shrink-0 text-accent" />
-          <h2 className="echo-display truncate text-2xl font-semibold tracking-tight">{t('sidebar.chats')}</h2>
+          <MessageSquare size={18} className="echo-accent-fg shrink-0" />
+          <h2 className="echo-display truncate text-2xl font-semibold">{t('sidebar.chats')}</h2>
         </div>
         <Tooltip delay={0}>
           <Button
@@ -420,12 +426,24 @@ function ChatSidebar() {
 
       {/* Conversation List */}
       <div className="flex-1 overflow-y-auto px-2 py-2">
-        {filtered.length === 0 && (
+        {loadingConversations && conversations.length === 0 ? (
+          <div className="flex flex-col gap-1 px-1 pt-1" role="status" aria-label={t('common.loading')}>
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex items-center gap-3 rounded-lg px-2 py-2" style={{ opacity: 1 - i * 0.12 }}>
+                <div className="echo-shimmer h-9 w-9 shrink-0 rounded-full" />
+                <div className="flex flex-1 flex-col gap-1.5">
+                  <div className="echo-shimmer h-3 w-28 rounded-full" />
+                  <div className="echo-shimmer h-2.5 w-40 rounded-full" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : filtered.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-4 py-12 text-ink-200">
             <MessageSquare size={28} className="opacity-50" />
             <p className="text-center text-xs">{t('sidebar.noConversations')}</p>
           </div>
-        )}
+        ) : null}
 
         {dms.length > 0 && (
           <div className="mb-3">
@@ -709,17 +727,23 @@ export default function ChatLayout() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('echochat-sidebar-width'));
+      if (Number.isFinite(saved) && saved >= 220 && saved <= 420) return saved;
+    } catch { /* ignore */ }
+    return 288;
+  });
+
   const startResize = useCallback((e: ReactMouseEvent) => {
     e.preventDefault();
     const startX = e.clientX;
-    const startWidth = sidebarRef.current?.offsetWidth ?? 288;
+    const startWidth = sidebarRef.current?.offsetWidth ?? sidebarWidth;
+    let latest = startWidth;
 
     const onMove = (ev: MouseEvent) => {
-      const newWidth = Math.max(220, Math.min(420, startWidth + ev.clientX - startX));
-      if (sidebarRef.current) {
-        sidebarRef.current.style.width = newWidth + 'px';
-        sidebarRef.current.style.minWidth = newWidth + 'px';
-      }
+      latest = Math.max(220, Math.min(420, startWidth + ev.clientX - startX));
+      setSidebarWidth(latest);
     };
 
     const onUp = () => {
@@ -727,20 +751,23 @@ export default function ChatLayout() {
       window.removeEventListener('mouseup', onUp);
       document.body.style.userSelect = '';
       document.body.style.cursor = '';
+      try { localStorage.setItem('echochat-sidebar-width', String(latest)); } catch { /* ignore */ }
     };
 
     document.body.style.userSelect = 'none';
     document.body.style.cursor = 'col-resize';
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
-  }, []);
+  }, [sidebarWidth]);
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden pb-[calc(4.5rem+env(safe-area-inset-bottom))] text-foreground lg:flex-row lg:gap-[var(--echo-canvas-gap)] lg:p-3 lg:pb-3">
-      {/* Orbit dock — desktop: vertical floating rail */}
-      <div className="hidden lg:flex lg:items-center">
-        <ServerOrbitDock glowColor="rgb(124 92 255 / 0.2)" />
-      </div>
+    <div className="flex h-screen flex-col overflow-hidden text-foreground">
+      <DesktopTitleBar />
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden pb-[calc(4.5rem+env(safe-area-inset-bottom))] lg:flex-row lg:gap-[var(--echo-canvas-gap)] lg:p-3 lg:pb-3">
+        {/* Orbit dock — desktop: vertical floating rail */}
+        <div className="hidden lg:flex lg:items-center">
+          <ServerOrbitDock glowColor="color-mix(in oklch, var(--accent) 20%, transparent)" />
+        </div>
 
       {/* Channel/Settings sidebar — floating card; Ctrl+\ toggles */}
       <CanvasPanel
@@ -748,10 +775,11 @@ export default function ChatLayout() {
         elevation={2}
         radius="lg"
         inset="md"
+        style={sidebarOpen ? ({ '--sidebar-w': `${sidebarWidth}px` } as CSSProperties) : undefined}
         className={[
           isContentRoute ? 'hidden lg:flex' : 'echo-mobile-pane flex flex-1 lg:flex-none',
           'transition-[width,opacity,margin] duration-200 ease-[var(--ease-echo)]',
-          sidebarOpen ? 'lg:w-72 lg:min-w-[220px] lg:opacity-100' : 'lg:w-0 lg:min-w-0 lg:overflow-hidden lg:border-0 lg:!m-0 lg:opacity-0 lg:shadow-none lg:pointer-events-none',
+          sidebarOpen ? 'lg:w-[var(--sidebar-w)] lg:min-w-[220px] lg:opacity-100' : 'lg:w-0 lg:min-w-0 lg:overflow-hidden lg:border-0 lg:!m-0 lg:opacity-0 lg:shadow-none lg:pointer-events-none',
         ].join(' ')}
         aria-hidden={!sidebarOpen}
       >
@@ -795,6 +823,8 @@ export default function ChatLayout() {
 
       {/* Llamadas de voz/vídeo (entrantes y activas) */}
       <CallOverlay />
+      <ConnectionBanner />
+      </div>
     </div>
   );
 }

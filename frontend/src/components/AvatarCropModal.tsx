@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import Cropper, { type Area, type Point } from 'react-easy-crop';
-import { Modal, Button, Spinner } from '@heroui/react';
+import { Modal, Button, Spinner, Slider, Label } from '@heroui/react';
 import { useTranslation } from 'react-i18next';
 import { getCroppedAvatarFile } from '@/lib/avatarCrop';
 
@@ -92,19 +92,26 @@ export default function AvatarCropModal({
                 )}
               </div>
 
-              <label className="flex flex-col gap-2">
-                <span className="text-xs font-medium text-muted">{t('settings.avatarCropZoom')}</span>
-                <input
-                  type="range"
-                  min={1}
-                  max={3}
-                  step={0.05}
-                  value={zoom}
-                  onChange={(e) => setZoom(Number(e.target.value))}
-                  className="w-full accent-accent"
-                  aria-label={t('settings.avatarCropZoom')}
-                />
-              </label>
+              <Slider
+                className="w-full"
+                minValue={1}
+                maxValue={3}
+                step={0.05}
+                value={zoom}
+                onChange={(val) => setZoom(Array.isArray(val) ? val[0] : val)}
+                aria-label={t('settings.avatarCropZoom')}
+              >
+                <Label className="text-xs font-medium text-muted">
+                  {t('settings.avatarCropZoom')}
+                </Label>
+                <Slider.Output className="text-xs tabular-nums text-muted">
+                  {() => `${zoom.toFixed(1)}×`}
+                </Slider.Output>
+                <Slider.Track>
+                  <Slider.Fill />
+                  <Slider.Thumb />
+                </Slider.Track>
+              </Slider>
             </Modal.Body>
 
             <Modal.Footer>

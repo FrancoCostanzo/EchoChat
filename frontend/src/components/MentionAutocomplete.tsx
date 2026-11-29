@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState, type KeyboardEvent, type RefObject } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import UserAvatar from '@/components/UserAvatar';
 import type { TextInputHandle } from '@/lib/formatText';
@@ -155,44 +156,51 @@ interface MentionAutocompleteProps {
 
 export default function MentionAutocomplete({ open, options, activeIndex, onSelect, onHover }: MentionAutocompleteProps) {
   const { t } = useTranslation();
-  if (!open) return null;
 
   return (
-    <div
-      role="listbox"
-      aria-label={t('chat.mentionSuggestions')}
-      // Fondo 100% opaco (no `echo-glass` ni `echo-panel-solid`, que dejan pasar
-      // el wallpaper): es un menú que hay que leer rápido mientras se escribe.
-      className="echo-e3 absolute bottom-full left-0 z-50 mb-2 max-h-60 w-72 max-w-[85vw] overflow-y-auto rounded-xl border border-(--panel-border) bg-ink-850 p-1"
-    >
-      {options.map((miembro, i) => (
-        <button
-          key={miembro.user_id}
-          type="button"
-          role="option"
-          aria-selected={i === activeIndex}
-          // El composer mantiene el foco: con onMouseDown evitamos el blur que
-          // cerraría el popup antes de que llegue el click.
-          onMouseDown={(e) => { e.preventDefault(); onSelect(miembro); }}
-          onMouseEnter={() => onHover(i)}
-          className={[
-            'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors',
-            // Selección con fondo lleno: sobre el panel del composer, un
-            // resaltado translúcido casi no se distingue de la fila de al lado.
-            i === activeIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-ink-600',
-          ].join(' ')}
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          role="listbox"
+          aria-label={t('chat.mentionSuggestions')}
+          initial={{ opacity: 0, y: 6, scale: 0.97 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 4, scale: 0.97 }}
+          transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
+          // Fondo 100% opaco (no `echo-glass` ni `echo-panel-solid`, que dejan pasar
+          // el wallpaper): es un menú que hay que leer rápido mientras se escribe.
+          className="echo-e3 absolute bottom-full left-0 z-50 mb-2 max-h-60 w-72 max-w-[85vw] overflow-y-auto rounded-xl border border-(--panel-border) bg-ink-850 p-1"
         >
-          <UserAvatar user={miembro} size="xs" />
-          <span className="min-w-0 flex-1 truncate text-[14px]">
-            {miembro.display_name || miembro.username}
-          </span>
-          {miembro.username && miembro.display_name && (
-            <span className={['shrink-0 text-[12px]', i === activeIndex ? 'opacity-80' : 'text-ink-200'].join(' ')}>
-              @{miembro.username}
-            </span>
-          )}
-        </button>
-      ))}
-    </div>
+          {options.map((miembro, i) => (
+            <button
+              key={miembro.user_id}
+              type="button"
+              role="option"
+              aria-selected={i === activeIndex}
+              // El composer mantiene el foco: con onMouseDown evitamos el blur que
+              // cerraría el popup antes de que llegue el click.
+              onMouseDown={(e) => { e.preventDefault(); onSelect(miembro); }}
+              onMouseEnter={() => onHover(i)}
+              className={[
+                'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors',
+                // Selección con fondo lleno: sobre el panel del composer, un
+                // resaltado translúcido casi no se distingue de la fila de al lado.
+                i === activeIndex ? 'bg-accent text-accent-foreground' : 'hover:bg-ink-600',
+              ].join(' ')}
+            >
+              <UserAvatar user={miembro} size="xs" />
+              <span className="min-w-0 flex-1 truncate text-[14px]">
+                {miembro.display_name || miembro.username}
+              </span>
+              {miembro.username && miembro.display_name && (
+                <span className={['shrink-0 text-[12px]', i === activeIndex ? 'opacity-80' : 'text-ink-200'].join(' ')}>
+                  @{miembro.username}
+                </span>
+              )}
+            </button>
+          ))}
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

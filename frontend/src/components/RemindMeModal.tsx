@@ -1,20 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Modal, Button, Input, toast } from '@heroui/react';
+import { getLocalTimeZone, today, type DateValue } from '@internationalized/date';
 import { AlarmClock, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { scheduledApi } from '@/lib/endpoints';
-import { formatFullTime } from '@/lib/dates';
+import { formatFullTime, dateValueToDate } from '@/lib/dates';
+import DateTimePickerField from './DateTimePickerField';
 import type { ReminderResponse } from '@/types/scheduled';
 
 /* ─────────────────────────────────────────────────────────
    "Recordarme este mensaje": el aviso llega como notificación
    in-app cuando vence (job `scheduled-messages`).
    ───────────────────────────────────────────────────────── */
-
-function paraInput(fecha: Date): string {
-  const local = new Date(fecha.getTime() - fecha.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 16);
-}
 
 /** Los atajos cubren el 90% de los casos; el resto va por fecha exacta. */
 function atajos(): { clave: string; fecha: Date }[] {
@@ -48,7 +45,7 @@ interface RemindMeModalProps {
 
 export default function RemindMeModal({ messageId, isOpen, onClose }: RemindMeModalProps) {
   const { t } = useTranslation();
-  const [cuando, setCuando] = useState('');
+  const [cuando, setCuando] = useState<DateValue | null>(null);
   const [nota, setNota] = useState('');
   const [busy, setBusy] = useState(false);
   const [existentes, setExistentes] = useState<ReminderResponse[]>([]);
@@ -56,7 +53,7 @@ export default function RemindMeModal({ messageId, isOpen, onClose }: RemindMeMo
   // el render es impuro y además los recalcularía en cada pintada.
   const [listaAtajos, setListaAtajos] = useState<{ clave: string; fecha: Date }[]>([]);
   const [personalizadaValida, setPersonalizadaValida] = useState(false);
-  const [minimo, setMinimo] = useState('');
+  const [minimo, setMinimo] = useState<DateValue | undefined>(undefined);
 
   const cargar = useCallback(async () => {
     if (!messageId) return;
@@ -70,11 +67,11 @@ export default function RemindMeModal({ messageId, isOpen, onClose }: RemindMeMo
 
   useEffect(() => {
     if (!isOpen) return;
-    setCuando('');
+    setCuando(null);
     setNota('');
     setPersonalizadaValida(false);
     setListaAtajos(atajos());
-    setMinimo(paraInput(new Date()));
+    setMinimo(today(getLocalTimeZone()));
     void cargar();
   }, [isOpen, cargar]);
 
@@ -106,9 +103,9 @@ export default function RemindMeModal({ messageId, isOpen, onClose }: RemindMeMo
     }
   };
 
-  const cambiarCuando = (valor: string) => {
+  const cambiarCuando = (valor: DateValue | null) => {
     setCuando(valor);
-    setPersonalizadaValida(!!valor && new Date(valor).getTime() > Date.now());
+    setPersonalizadaValida(!!valor && dateValueToDate(valor).getTime() > Date.now());
   };
 
   return (
@@ -171,18 +168,21 @@ export default function RemindMeModal({ messageId, isOpen, onClose }: RemindMeMo
               </div>
 
               <div className="flex flex-col gap-1 border-t border-(--panel-border) pt-3">
-                <label className="text-xs font-medium text-ink-200">{t('remind.custom')}</label>
-                <div className="flex items-center gap-2">
-                  <Input
-                    type="datetime-local"
-                    className="flex-1"
+                <div className="flex items-end gap-2">
+                  <DateTimePickerField
+                    className="min-w-0 flex-1"
+                    label={t('remind.custom')}
                     value={cuando}
-                    min={minimo}
-                    onChange={(e) => cambiarCuando(e.target.value)}
+                    minValue={minimo}
+                    isClearable
+                    onChange={cambiarCuando}
                   />
                   <Button
+                    className="shrink-0"
                     isDisabled={!personalizadaValida || busy}
-                    onPress={() => crear(new Date(cuando))}
+                    onPress={() => {
+                      if (cuando) void crear(dateValueToDate(cuando));
+                    }}
                   >
                     {t('remind.submit')}
                   </Button>
