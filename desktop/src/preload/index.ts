@@ -58,6 +58,8 @@ const electronAPI = {
 
   // ── Ventana ─────────────────────────────────────────────────────────────
   isWindowFocused: (): Promise<boolean> => ipcRenderer.invoke('window:is-focused'),
+  setTheme: (mode: 'light' | 'dark' | 'system', resolved: 'light' | 'dark') =>
+    ipcRenderer.send('window:set-theme', mode, resolved),
   onWindowFocusChange: (callback: (focused: boolean) => void) =>
     subscribe<boolean>('window:focus-changed', callback),
   onOpenConversation: (callback: (conversationId: string) => void) =>

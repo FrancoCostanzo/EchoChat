@@ -2,7 +2,8 @@ import { ipcMain } from 'electron';
 import { setUnreadBadge } from '../badge';
 import { setTrayLabels, type TrayLabels } from '../tray';
 import { setApplicationMenu, type MenuLabels } from '../menu';
-import { getMainWindow } from '../window';
+import { applyWindowTheme, getMainWindow } from '../window';
+import type { ResolvedTheme, ThemeMode } from '../config';
 
 const TRAY_LABEL_KEYS: (keyof TrayLabels)[] = [
   'open',
@@ -56,6 +57,14 @@ function parseMenuLabels(raw: unknown): MenuLabels | null {
 
 export function registerAppIpc(): void {
   ipcMain.handle('window:is-focused', () => getMainWindow()?.isFocused() ?? false);
+
+  ipcMain.on('window:set-theme', (_event, mode: unknown, resolved: unknown) => {
+    const validMode: ThemeMode | null =
+      mode === 'light' || mode === 'dark' || mode === 'system' ? mode : null;
+    const validResolved: ResolvedTheme | null =
+      resolved === 'light' || resolved === 'dark' ? resolved : null;
+    if (validMode && validResolved) applyWindowTheme(validMode, validResolved);
+  });
 
   ipcMain.on('badge:set', (_event, count: unknown, description: unknown) => {
     setUnreadBadge(

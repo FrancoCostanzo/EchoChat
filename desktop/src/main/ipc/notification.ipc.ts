@@ -46,8 +46,15 @@ export function registerNotificationIpc(): void {
 
     notification.on('click', () => {
       const win = showMainWindow();
-      if (payload.conversationId) {
-        win.webContents.send('app:open-conversation', payload.conversationId);
+      const conversationId = payload.conversationId;
+      if (!conversationId) return;
+      const send = () => {
+        if (!win.isDestroyed()) win.webContents.send('app:open-conversation', conversationId);
+      };
+      if (win.webContents.isLoading()) {
+        win.webContents.once('did-finish-load', send);
+      } else {
+        send();
       }
     });
 

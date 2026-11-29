@@ -10,7 +10,8 @@ import { app, nativeImage, type BrowserWindow } from 'electron';
  */
 
 const OVERLAY_SIZE = 32;
-const ACCENT: [number, number, number] = [0x4f, 0x8a, 0xff]; // el azul de acento de la UI
+/** Violeta eléctrico de Lienzo Espacial (`--color-echo-accent-brand`: #7C5CFF) en RGB. */
+const ACCENT: [number, number, number] = [0x7c, 0x5c, 0xff];
 
 /**
  * Punto relleno como bitmap BGRA crudo. Se dibuja a mano en vez de empaquetar
@@ -22,7 +23,7 @@ function buildOverlayDot(): Electron.NativeImage {
   const buffer = Buffer.alloc(size * size * 4);
   const center = (size - 1) / 2;
   const radius = size / 2 - 1;
-  const [b, g, r] = ACCENT;
+  const [r, g, b] = ACCENT;
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {

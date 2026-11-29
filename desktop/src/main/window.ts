@@ -1,6 +1,16 @@
-import { app, BrowserWindow, screen } from 'electron';
+import { app, BrowserWindow, nativeTheme, screen } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
-import { getBounds, getServerUrl, setBounds, type WindowBounds } from './config';
+import {
+  getBounds,
+  getServerUrl,
+  getTheme,
+  setBounds,
+  setTheme,
+  type ResolvedTheme,
+  type ThemeMode,
+  type WindowBounds,
+} from './config';
 import { APP_ORIGIN } from './protocol';
 import { applyWindowSecurity } from './security';
 import { launchedHidden } from './autoLaunch';
@@ -23,8 +33,42 @@ function useAppProtocol(): boolean {
   return app.isPackaged || process.env.ELECTRON_RENDERER_MODE === 'app';
 }
 
-const MIN_WIDTH = 940;
+const MIN_WIDTH = 1024;
 const MIN_HEIGHT = 600;
+const TITLEBAR_HEIGHT = 34;
+
+function chromeColors(resolved: ResolvedTheme) {
+  return resolved === 'light'
+    ? { backgroundColor: '#F6F5F1', overlayColor: '#F6F5F100', symbolColor: '#1A1A2E' }
+    : { backgroundColor: '#0B0D14', overlayColor: '#0B0D1400', symbolColor: '#EDEDF4' };
+}
+
+function resolveAppIcon(): string | undefined {
+  const candidates = app.isPackaged
+    ? [path.join(process.resourcesPath, 'icon.png')]
+    : [path.join(__dirname, '../../resources/icon.png')];
+  return candidates.find((p) => fs.existsSync(p));
+}
+
+export function applyWindowTheme(mode: ThemeMode, resolved: ResolvedTheme): void {
+  setTheme({ mode, resolved });
+  nativeTheme.themeSource = mode;
+
+  const win = getMainWindow();
+  if (!win) return;
+
+  const colors = chromeColors(resolved);
+  win.setBackgroundColor(colors.backgroundColor);
+  if (process.platform !== 'darwin' && typeof win.setTitleBarOverlay === 'function') {
+    try {
+      win.setTitleBarOverlay({
+        color: colors.overlayColor,
+        symbolColor: colors.symbolColor,
+        height: TITLEBAR_HEIGHT,
+      });
+    } catch { /* ignorar si la plataforma no soporta titleBarOverlay */ }
+  }
+}
 
 /**
  * Si el renderer crashea (OOM, un bug de GPU, lo que sea) más de esta cantidad
@@ -66,18 +110,20 @@ export function isRecreatingWindow(): boolean {
 }
 
 /**
- * Descarta la posición guardada si ya no cae dentro de ninguna pantalla
- * conectada — si no, al desconectar un monitor la ventana se restauraría
- * fuera de la vista y parecería que la app no abrió.
+ * Descarta la posición guardada si la ventana ya no intersecta ninguna pantalla
+ * conectada. Se chequea el centro (con margen para los bordes invisibles `-7px`
+ * de ventanas ajustadas en Windows) en vez de la esquina superior izquierda.
  */
-function isOnSomeDisplay({ x, y }: WindowBounds): boolean {
+function isOnSomeDisplay({ x, y, width, height }: WindowBounds): boolean {
   if (x === undefined || y === undefined) return false;
+  const cx = x + width / 2;
+  const cy = y + Math.min(height, 120) / 2;
 
   return screen.getAllDisplays().some(({ workArea }) => (
-    x >= workArea.x &&
-    y >= workArea.y &&
-    x < workArea.x + workArea.width &&
-    y < workArea.y + workArea.height
+    cx >= workArea.x &&
+    cy >= workArea.y &&
+    cx < workArea.x + workArea.width &&
+    cy < workArea.y + workArea.height
   ));
 }
 
@@ -94,9 +140,15 @@ function persistBounds(win: BrowserWindow): void {
   });
 }
 
+let pendingMaximized = false;
+
 export function createMainWindow(): BrowserWindow {
   const saved = getBounds();
   const usePosition = isOnSomeDisplay(saved);
+  const theme = getTheme();
+  const colors = chromeColors(theme.resolved);
+  const icon = resolveAppIcon();
+  pendingMaximized = saved.maximized;
 
   const win = new BrowserWindow({
     width: saved.width,
@@ -105,11 +157,21 @@ export function createMainWindow(): BrowserWindow {
     y: usePosition ? saved.y : undefined,
     minWidth: MIN_WIDTH,
     minHeight: MIN_HEIGHT,
-    // Se muestra recién en `ready-to-show` para evitar el flash blanco del
-    // arranque, que en una app oscura como EchoChat se nota mucho.
+    // Se muestra recién en `ready-to-show` para evitar flash en el arranque.
     show: false,
-    backgroundColor: '#0B0D14',
+    backgroundColor: colors.backgroundColor,
+    icon,
     autoHideMenuBar: true,
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
+    ...(process.platform === 'darwin'
+      ? { trafficLightPosition: { x: 14, y: 11 } }
+      : {
+          titleBarOverlay: {
+            color: colors.overlayColor,
+            symbolColor: colors.symbolColor,
+            height: TITLEBAR_HEIGHT,
+          },
+        }),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -123,17 +185,32 @@ export function createMainWindow(): BrowserWindow {
     },
   });
 
-  if (saved.maximized) win.maximize();
-
   applyWindowSecurity(win);
 
   // Arrancada por el autostart del SO, la app va directo a la bandeja: aparecer
-  // en primer plano al prender la computadora sería intrusivo.
+  // en primer plano al prender la computadora sería intrusivo. Diferir maximize
+  // a `ready-to-show` evita el flash sin pintar en Windows y respeta `--hidden`.
   win.once('ready-to-show', () => {
-    if (!launchedHidden()) win.show();
+    if (!launchedHidden()) {
+      if (pendingMaximized) {
+        pendingMaximized = false;
+        win.maximize();
+      }
+      win.show();
+    }
   });
 
+  // Guardar posición/tamaño con debounce para no perderlos ante cierres bruscos.
+  let boundsTimer: ReturnType<typeof setTimeout> | null = null;
+  const scheduleBoundsSave = () => {
+    if (boundsTimer) clearTimeout(boundsTimer);
+    boundsTimer = setTimeout(() => persistBounds(win), 500);
+  };
+  win.on('resize', scheduleBoundsSave);
+  win.on('move', scheduleBoundsSave);
+
   win.on('close', (event) => {
+    if (boundsTimer) clearTimeout(boundsTimer);
     persistBounds(win);
 
     // Con tray, cerrar oculta: es lo que esperan los usuarios de una app de
@@ -147,6 +224,7 @@ export function createMainWindow(): BrowserWindow {
   });
 
   win.on('closed', () => {
+    if (boundsTimer) clearTimeout(boundsTimer);
     if (mainWindow === win) mainWindow = null;
   });
 
@@ -172,13 +250,24 @@ export function createMainWindow(): BrowserWindow {
     win.webContents.reload();
   });
 
+  // Si falla la carga inicial (ej. dev server apagado), mostrar la ventana
+  // igual para que no quede un proceso fantasma invisible.
+  win.webContents.on('did-fail-load', (_event, errorCode, errorDesc) => {
+    if (errorCode === -3 || win.isDestroyed()) return; // ERR_ABORTED
+    console.error(`[window] did-fail-load (${errorCode}): ${errorDesc}`);
+    if (!win.isVisible() && !launchedHidden()) win.show();
+  });
+
   // La presencia del usuario depende de si está mirando la app. En Electron
   // `document.hidden` sólo es true con la ventana minimizada, no cuando está
   // detrás de otra, así que el foco real se manda desde acá.
   const sendFocus = (focused: boolean) => {
     if (!win.isDestroyed()) win.webContents.send('window:focus-changed', focused);
   };
-  win.on('focus', () => sendFocus(true));
+  win.on('focus', () => {
+    if (process.platform === 'win32') win.flashFrame(false);
+    sendFocus(true);
+  });
   win.on('blur', () => sendFocus(false));
   win.on('minimize', () => sendFocus(false));
   win.on('restore', () => sendFocus(win.isFocused()));
@@ -193,6 +282,10 @@ export function createMainWindow(): BrowserWindow {
 export function showMainWindow(): BrowserWindow {
   const win = mainWindow && !mainWindow.isDestroyed() ? mainWindow : createMainWindow();
   if (win.isMinimized()) win.restore();
+  if (pendingMaximized) {
+    pendingMaximized = false;
+    win.maximize();
+  }
   win.show();
   win.focus();
   return win;
@@ -200,21 +293,34 @@ export function showMainWindow(): BrowserWindow {
 
 /**
  * Recrea la ventana para que el preload reciba la nueva URL de servidor por
- * argv. Un `reload()` no alcanza: `additionalArguments` se fija al construir
- * el BrowserWindow.
+ * argv. Mantiene la ventana anterior visible hasta que la nueva emite
+ * `ready-to-show` para evitar el parpadeo en blanco al cambiar de servidor.
  */
 export function recreateMainWindow(): BrowserWindow {
   const previous = mainWindow;
   mainWindow = null;
   recreating = true;
 
-  try {
-    if (previous && !previous.isDestroyed()) {
-      persistBounds(previous);
-      previous.destroy();
-    }
-    return createMainWindow();
-  } finally {
-    recreating = false;
+  if (previous && !previous.isDestroyed()) {
+    persistBounds(previous);
   }
+
+  const next = createMainWindow();
+  const cleanup = () => {
+    if (previous && !previous.isDestroyed()) previous.destroy();
+    recreating = false;
+  };
+
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    cleanup();
+  };
+
+  next.once('ready-to-show', finish);
+  next.once('closed', finish);
+  setTimeout(finish, 4000);
+
+  return next;
 }

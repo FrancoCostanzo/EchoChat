@@ -9,6 +9,14 @@ export interface WindowBounds {
   maximized: boolean;
 }
 
+export type ThemeMode = 'light' | 'dark' | 'system';
+export type ResolvedTheme = 'light' | 'dark';
+
+export interface ThemeConfig {
+  mode: ThemeMode;
+  resolved: ResolvedTheme;
+}
+
 export interface DesktopConfig {
   /**
    * URL del servidor EchoChat contra el que habla esta instalación
@@ -17,6 +25,7 @@ export interface DesktopConfig {
    */
   serverUrl: string;
   bounds: WindowBounds;
+  theme: ThemeConfig;
   /**
    * JWT de sesión cifrado con `safeStorage` y guardado en base64. Nunca en
    * claro: ver authToken.ts. `null` cuando no hay sesión o cuando el SO no
@@ -28,6 +37,7 @@ export interface DesktopConfig {
 const DEFAULTS: DesktopConfig = {
   serverUrl: '',
   bounds: { width: 1280, height: 800, maximized: false },
+  theme: { mode: 'dark', resolved: 'dark' },
   authToken: null,
 };
 
@@ -55,6 +65,14 @@ export function getBounds(): WindowBounds {
 
 export function setBounds(bounds: WindowBounds): void {
   store.set('bounds', bounds);
+}
+
+export function getTheme(): ThemeConfig {
+  return store.get('theme');
+}
+
+export function setTheme(theme: ThemeConfig): void {
+  store.set('theme', theme);
 }
 
 /**
