@@ -182,8 +182,8 @@ export default function IntegrationsTab({ t }: { t: TFunc }) {
         </div>
       </div>
 
-      {/* Balanced 2-column grid on desktop */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      {/* Balanced grid filling full width: 3 equal columns when LDAP is off, or full-width LDAP + 2 cols below when enabled */}
+      <div className={ldap?.enabled ? 'grid grid-cols-1 gap-4 xl:grid-cols-2' : 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3'}>
         {/* LDAP / Active Directory */}
         <AdminCard
           icon={Network}

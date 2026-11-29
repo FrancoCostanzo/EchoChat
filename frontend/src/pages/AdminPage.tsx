@@ -38,9 +38,6 @@ const SECTION_COMPONENTS: Record<string, (props: { t: TFunc }) => ReactNode> = {
   monitoring: MonitoringTab,
 };
 
-/** Card-oriented pages stay readable inside max-w-5xl; dense tables/dashboards get wider space. */
-const COMPACT_WIDTH_SECTIONS = new Set(['integrations', 'settings']);
-
 const MOBILE_ADMIN_NAV: { id: string; icon: LucideIcon }[] = [
   { id: 'users', icon: Users },
   { id: 'integrations', icon: Plug },
@@ -84,7 +81,6 @@ export default function AdminPage() {
 
   const mobileNav = MOBILE_ADMIN_NAV.filter((n) => allowedSections.includes(n.id));
   const SectionComp = SECTION_COMPONENTS[section];
-  const widthClass = COMPACT_WIDTH_SECTIONS.has(section) ? 'max-w-5xl' : 'max-w-[1440px]';
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -132,7 +128,7 @@ export default function AdminPage() {
             animate={{ opacity: 1, x: 0 }}
             exit={prefersReducedMotion ? undefined : { opacity: 0, x: -10 }}
             transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: ENTRY_EASE }}
-            className={`mx-auto w-full ${widthClass} px-4 pb-24 pt-4 md:px-6 md:pt-6 lg:pb-8`}
+            className="w-full px-4 pb-24 pt-4 md:px-6 md:pt-6 lg:pb-8"
           >
             {/* Section header (visible on all viewports, compact on mobile) */}
             <div className="mb-5">
