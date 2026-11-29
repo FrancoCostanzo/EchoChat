@@ -67,8 +67,10 @@ function DockOrb({ icon: Icon, label, onClick, active, variant = 'default', badg
         ) : (
           <span
             className={[
-              'pointer-events-none absolute inset-0 transition-all duration-200 ease-[var(--ease-spring)]',
-              'rounded-full group-hover:rounded-[28%] group-active:scale-90',
+              'pointer-events-none absolute inset-0 transition-[border-radius,background-color,color,transform] duration-200 ease-[var(--ease-spring)]',
+              // Usar 50% (misma unidad % que 28%) en lugar de rounded-full (calc(infinity * 1px) en Tailwind v4),
+              // que con el overshoot de --ease-spring pasaba a valores negativos (0px = cuadrado) antes de redondear.
+              'rounded-[50%] group-hover:rounded-[28%] group-active:scale-90',
               inactiveClass,
             ].join(' ')}
           />
