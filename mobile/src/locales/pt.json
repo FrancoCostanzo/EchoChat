@@ -1,0 +1,196 @@
+{
+  "server": {
+    "title": "Conectar ao seu servidor",
+    "subtitle": "Informe o endereço do servidor EchoChat da sua organização.",
+    "label": "Endereço do servidor",
+    "placeholder": "https://chat.empresa.com",
+    "hint": "Em desenvolvimento use o IP do seu PC na rede local, por exemplo http://192.168.0.10:3000.",
+    "connect": "Conectar",
+    "error": "Não foi possível conectar a um servidor EchoChat nesse endereço."
+  },
+  "login": {
+    "title": "Entrar",
+    "username": "Usuário",
+    "password": "Senha",
+    "submit": "Entrar",
+    "error": "Usuário ou senha incorretos.",
+    "changeServer": "Trocar servidor",
+    "twoFactorTitle": "Verificação em duas etapas",
+    "twoFactorHint": "Informe o código do seu app autenticador ou um código de backup.",
+    "code": "Código",
+    "verify": "Verificar",
+    "back": "Voltar",
+    "subtitle": "Entre com a conta da sua organização."
+  },
+  "chats": {
+    "title": "Conversas",
+    "empty": "Você ainda não tem conversas.",
+    "logout": "Sair",
+    "untitled": "Sem nome",
+    "loadError": "Não foi possível carregar as conversas.",
+    "you": "Você",
+    "draft": "Rascunho:",
+    "search": "Buscar conversas",
+    "clearSearch": "Limpar busca",
+    "noResults": "Nenhuma conversa encontrada.",
+    "filterAll": "Todas",
+    "filterUnread": "Não lidas",
+    "filterGroups": "Grupos",
+    "filterChannels": "Canais",
+    "pin": "Fixar conversa",
+    "unpin": "Desafixar conversa",
+    "mute": "Silenciar",
+    "unmute": "Ativar notificações",
+    "newChat": "Nova conversa"
+  },
+  "chat": {
+    "placeholder": "Digite uma mensagem",
+    "send": "Enviar",
+    "empty": "Ainda não há mensagens. Envie a primeira!",
+    "back": "Voltar",
+    "sendError": "Não foi possível enviar a mensagem.",
+    "loadError": "Não foi possível carregar as mensagens.",
+    "typing": "digitando…",
+    "typingNamed": "{{name}} está digitando…",
+    "online": "online",
+    "away": "ausente",
+    "members": "{{count}} membros",
+    "members_one": "{{count}} membro",
+    "members_other": "{{count}} membros",
+    "reply": "Responder",
+    "copy": "Copiar",
+    "edit": "Editar",
+    "delete": "Apagar",
+    "deleteConfirmTitle": "Apagar a mensagem?",
+    "deleteConfirmBody": "Ela será apagada para todos na conversa.",
+    "editing": "Editando mensagem",
+    "replyingTo": "Respondendo a {{name}}",
+    "saveEdit": "Salvar alterações",
+    "edited": "editada",
+    "pinned": "Mensagem fixada",
+    "jumpToLatest": "Ir para a última mensagem",
+    "failedTapRetry": "Não enviada. Toque na mensagem para tentar de novo.",
+    "actionError": "Não foi possível concluir a ação. Toque para fechar."
+  },
+  "messageTypes": {
+    "media": "📎 Anexo",
+    "location": "📍 Localização",
+    "contact": "👤 Contato",
+    "poll": "📊 Enquete",
+    "sticker": "Figurinha",
+    "game": "🎮 Jogo",
+    "code": "💻 Código",
+    "system": "Mensagem do sistema",
+    "deleted": "Mensagem apagada",
+    "unsupported": "Este tipo de mensagem ainda não pode ser exibido no celular."
+  },
+  "common": {
+    "retry": "Tentar novamente",
+    "cancel": "Cancelar"
+  },
+  "tabs": {
+    "chats": "Conversas",
+    "calls": "Chamadas",
+    "contacts": "Contatos",
+    "settings": "Ajustes"
+  },
+  "calls": {
+    "soonTitle": "Chamadas a caminho",
+    "soonDescription": "As chamadas de voz e vídeo chegam em uma próxima versão do app."
+  },
+  "contacts": {
+    "search": "Buscar pessoas",
+    "newGroup": "Novo grupo",
+    "exploreChannels": "Explorar canais",
+    "openError": "Não foi possível abrir a conversa.",
+    "results": "Resultados",
+    "myContacts": "Meus contatos",
+    "noResults": "Ninguém encontrado com esse nome.",
+    "empty": "Você ainda não tem contatos. Busque alguém pelo nome."
+  },
+  "settings": {
+    "appearance": "Aparência",
+    "themeSystem": "Sistema",
+    "themeLight": "Claro",
+    "themeDark": "Escuro",
+    "language": "Idioma",
+    "server": "Servidor",
+    "presence": "Status",
+    "presenceOptions": {
+      "online": "Online",
+      "away": "Ausente",
+      "busy": "Ocupado",
+      "dnd": "Não perturbe",
+      "offline": "Offline"
+    },
+    "notifications": "Notificações",
+    "pushOn": "Ativadas neste celular",
+    "pushDenied": "Sem permissão. Ative nos ajustes do celular.",
+    "pushPending": "Configurando…",
+    "pushError": "Não foi possível ativá-las.",
+    "pushUnavailable": "Indisponíveis neste ambiente.",
+    "pushUnsupported": {
+      "expo-go": "O Expo Go não recebe notificações push no Android. Use o build de desenvolvimento.",
+      "simulator": "Emuladores não recebem notificações push.",
+      "no-project-id": "Falta vincular o app a um projeto do Expo (eas init)."
+    },
+    "pushTest": "Enviar notificação de teste",
+    "pushTestSent": "Enviada: deve chegar em alguns segundos",
+    "pushTestError": "Não foi possível enviar o teste"
+  },
+  "dates": {
+    "today": "Hoje",
+    "yesterday": "Ontem"
+  },
+  "newGroup": {
+    "selected_one": "{{count}} selecionado",
+    "selected_other": "{{count}} selecionados",
+    "name": "Nome do grupo",
+    "namePlaceholder": "Ex.: Equipe de suporte",
+    "searchHint": "Busque pessoas para adicionar ao grupo.",
+    "error": "Não foi possível criar o grupo.",
+    "create": "Criar grupo"
+  },
+  "channels": {
+    "open": "Abrir",
+    "pending": "Pendente",
+    "join": "Entrar",
+    "request": "Solicitar",
+    "approval": "Requer aprovação",
+    "search": "Buscar canais",
+    "error": "Não foi possível entrar no canal.",
+    "empty": "Nenhum canal para mostrar."
+  },
+  "info": {
+    "title": "Info da conversa",
+    "mute": "Silenciar notificações",
+    "pin": "Fixar no topo",
+    "leave": "Sair do grupo",
+    "leaveChannel": "Sair do canal",
+    "leaveTitle": "Sair da conversa?",
+    "leaveBody": "Você vai deixar de receber mensagens de {{name}}."
+  },
+  "conversationTypes": {
+    "direct": "Conversa direta",
+    "group": "Grupo",
+    "channel": "Canal",
+    "broadcast": "Transmissão",
+    "bot": "Bot"
+  },
+  "roles": {
+    "owner": "Dono",
+    "admin": "Admin",
+    "moderator": "Moderador",
+    "viewer": "Leitor"
+  },
+  "attach": {
+    "title": "Anexar",
+    "gallery": "Fotos e vídeos",
+    "camera": "Câmera",
+    "document": "Documento",
+    "remove": "Remover anexo",
+    "tooMany": "Você pode anexar até {{count}} arquivos por mensagem.",
+    "cameraDenied": "Sem permissão para usar a câmera. Ative nos ajustes do celular.",
+    "pickError": "Não foi possível abrir o arquivo."
+  }
+}

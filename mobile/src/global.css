@@ -1,0 +1,147 @@
+@import "tailwindcss";
+@import "uniwind";
+
+@import "heroui-native/styles";
+
+/* End-user path: heroui-native lives in the project's node_modules, one
+   level up from this src/global.css file. */
+@source '../node_modules/heroui-native/lib';
+
+/*
+ * Lienzo Espacial (docs/SPATIAL_CANVAS.md) sobre los tokens de HeroUI Native.
+ * Mismos valores que la web (frontend/src/index.css): fondo índigo-negro /
+ * papel cálido, violeta sólo como acento y verde menta para presencia y CTAs.
+ */
+
+/* Fuentes: Satoshi para UI y mensajes. En React Native cada peso es un archivo,
+   así que cada utilidad de peso apunta a su familia (ver lib/fonts.ts). Clash
+   Display queda para títulos con `font-display` / `font-display-semibold`. */
+@theme {
+  --font-normal: "Satoshi-Regular";
+  --font-medium: "Satoshi-Medium";
+  --font-semibold: "Satoshi-Bold";
+  --font-bold: "Satoshi-Bold";
+  --font-display: "ClashDisplay-Medium";
+  --font-display-semibold: "ClashDisplay-Semibold";
+
+  --radius: 0.875rem;
+}
+
+@theme inline static {
+  --color-energy: var(--energy);
+  --color-energy-foreground: var(--energy-foreground);
+  --color-bubble-own: var(--bubble-own);
+  --color-bubble-own-foreground: var(--bubble-own-foreground);
+  --color-bubble-other: var(--bubble-other);
+  --color-glass: var(--glass);
+  --shadow-surface: var(--surface-shadow);
+  --shadow-overlay: var(--overlay-shadow);
+}
+
+@layer theme {
+  :root {
+    @variant light {
+      --background: #f6f5f1;
+      --foreground: #1a1a2e;
+
+      --surface: #ffffff;
+      --surface-foreground: var(--foreground);
+      --surface-secondary: #efede7;
+      --surface-secondary-foreground: var(--foreground);
+      --surface-tertiary: #e7e4dc;
+      --surface-tertiary-foreground: var(--foreground);
+
+      --overlay: #ffffff;
+      --overlay-foreground: var(--foreground);
+      --backdrop: rgba(26, 26, 46, 0.35);
+
+      --muted: #5c5f73;
+
+      --default: #eceae4;
+      --default-foreground: var(--foreground);
+
+      --accent: #6644e8;
+      --accent-foreground: #ffffff;
+
+      --field-background: #ffffff;
+      --field-foreground: var(--foreground);
+      --field-placeholder: var(--muted);
+      --field-border: rgba(26, 26, 46, 0.1);
+
+      --success: #0fa968;
+      --success-foreground: #ffffff;
+      --warning: #b45309;
+      --warning-foreground: #ffffff;
+      --danger: #dc2626;
+      --danger-foreground: #ffffff;
+
+      --border: rgba(26, 26, 46, 0.08);
+      --separator: rgba(26, 26, 46, 0.08);
+      --focus: var(--accent);
+      --link: var(--accent);
+
+      --energy: #0fa968;
+      --energy-foreground: #ffffff;
+      --bubble-own: #6644e8;
+      --bubble-own-foreground: #ffffff;
+      --bubble-other: #ffffff;
+      --glass: rgba(255, 255, 255, 0.82);
+
+      --surface-shadow: 0 6px 24px 0 rgba(102, 68, 232, 0.08), 0 1px 2px 0 rgba(26, 26, 46, 0.06);
+      --overlay-shadow: 0 12px 40px 0 rgba(102, 68, 232, 0.16);
+      --field-shadow: 0 1px 2px 0 rgba(26, 26, 46, 0.06);
+    }
+
+    @variant dark {
+      --background: #0b0d14;
+      --foreground: #ededf4;
+
+      --surface: #151826;
+      --surface-foreground: var(--foreground);
+      --surface-secondary: #1c2033;
+      --surface-secondary-foreground: var(--foreground);
+      --surface-tertiary: #252a40;
+      --surface-tertiary-foreground: var(--foreground);
+
+      --overlay: #1a1e2e;
+      --overlay-foreground: var(--foreground);
+      --backdrop: rgba(5, 6, 12, 0.6);
+
+      --muted: #8a8fa8;
+
+      --default: #222638;
+      --default-foreground: var(--foreground);
+
+      --accent: #7c5cff;
+      --accent-foreground: #ffffff;
+
+      --field-background: #1c2033;
+      --field-foreground: var(--foreground);
+      --field-placeholder: var(--muted);
+      --field-border: rgba(237, 237, 244, 0.08);
+
+      --success: #3ddc97;
+      --success-foreground: #0b0d14;
+      --warning: #f5b544;
+      --warning-foreground: #0b0d14;
+      --danger: #ff6b6b;
+      --danger-foreground: #0b0d14;
+
+      --border: rgba(237, 237, 244, 0.08);
+      --separator: rgba(237, 237, 244, 0.08);
+      --focus: var(--accent);
+      --link: #a996ff;
+
+      --energy: #3ddc97;
+      --energy-foreground: #0b0d14;
+      --bubble-own: #7c5cff;
+      --bubble-own-foreground: #ffffff;
+      --bubble-other: #1c2033;
+      --glass: rgba(21, 24, 38, 0.8);
+
+      --surface-shadow: 0 8px 32px 0 rgba(124, 92, 255, 0.15);
+      --overlay-shadow: 0 16px 48px 0 rgba(124, 92, 255, 0.22);
+      --field-shadow: 0 0 0 0 rgba(0, 0, 0, 0);
+    }
+  }
+}

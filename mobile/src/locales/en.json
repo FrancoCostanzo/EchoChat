@@ -1,0 +1,196 @@
+{
+  "server": {
+    "title": "Connect to your server",
+    "subtitle": "Enter the address of your organization's EchoChat server.",
+    "label": "Server address",
+    "placeholder": "https://chat.company.com",
+    "hint": "During development use your PC's local network IP, for example http://192.168.0.10:3000.",
+    "connect": "Connect",
+    "error": "Couldn't reach an EchoChat server at that address."
+  },
+  "login": {
+    "title": "Sign in",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in",
+    "error": "Wrong username or password.",
+    "changeServer": "Change server",
+    "twoFactorTitle": "Two-step verification",
+    "twoFactorHint": "Enter the code from your authenticator app or a backup code.",
+    "code": "Code",
+    "verify": "Verify",
+    "back": "Back",
+    "subtitle": "Sign in with your organization account."
+  },
+  "chats": {
+    "title": "Chats",
+    "empty": "You don't have any conversations yet.",
+    "logout": "Sign out",
+    "untitled": "Untitled",
+    "loadError": "Couldn't load your conversations.",
+    "you": "You",
+    "draft": "Draft:",
+    "search": "Search chats",
+    "clearSearch": "Clear search",
+    "noResults": "No chats match.",
+    "filterAll": "All",
+    "filterUnread": "Unread",
+    "filterGroups": "Groups",
+    "filterChannels": "Channels",
+    "pin": "Pin chat",
+    "unpin": "Unpin chat",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "newChat": "New chat"
+  },
+  "chat": {
+    "placeholder": "Type a message",
+    "send": "Send",
+    "empty": "No messages yet. Send the first one!",
+    "back": "Back",
+    "sendError": "Couldn't send the message.",
+    "loadError": "Couldn't load the messages.",
+    "typing": "typing…",
+    "typingNamed": "{{name}} is typing…",
+    "online": "online",
+    "away": "away",
+    "members": "{{count}} members",
+    "members_one": "{{count}} member",
+    "members_other": "{{count}} members",
+    "reply": "Reply",
+    "copy": "Copy",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteConfirmTitle": "Delete message?",
+    "deleteConfirmBody": "It will be deleted for everyone in the conversation.",
+    "editing": "Editing message",
+    "replyingTo": "Replying to {{name}}",
+    "saveEdit": "Save changes",
+    "edited": "edited",
+    "pinned": "Pinned message",
+    "jumpToLatest": "Jump to latest",
+    "failedTapRetry": "Not sent. Tap the message to retry.",
+    "actionError": "Couldn't complete the action. Tap to dismiss."
+  },
+  "messageTypes": {
+    "media": "📎 Attachment",
+    "location": "📍 Location",
+    "contact": "👤 Contact",
+    "poll": "📊 Poll",
+    "sticker": "Sticker",
+    "game": "🎮 Game",
+    "code": "💻 Code",
+    "system": "System message",
+    "deleted": "Message deleted",
+    "unsupported": "This message type can't be shown on mobile yet."
+  },
+  "common": {
+    "retry": "Retry",
+    "cancel": "Cancel"
+  },
+  "tabs": {
+    "chats": "Chats",
+    "calls": "Calls",
+    "contacts": "Contacts",
+    "settings": "Settings"
+  },
+  "calls": {
+    "soonTitle": "Calls are coming",
+    "soonDescription": "Voice and video calls arrive in an upcoming version of the app."
+  },
+  "contacts": {
+    "search": "Search people",
+    "newGroup": "New group",
+    "exploreChannels": "Explore channels",
+    "openError": "Couldn't open the chat.",
+    "results": "Results",
+    "myContacts": "My contacts",
+    "noResults": "No one matches that name.",
+    "empty": "You don't have contacts yet. Search for someone by name."
+  },
+  "settings": {
+    "appearance": "Appearance",
+    "themeSystem": "System",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "language": "Language",
+    "server": "Server",
+    "presence": "Status",
+    "presenceOptions": {
+      "online": "Online",
+      "away": "Away",
+      "busy": "Busy",
+      "dnd": "Do not disturb",
+      "offline": "Offline"
+    },
+    "notifications": "Notifications",
+    "pushOn": "Enabled on this phone",
+    "pushDenied": "No permission. Enable them in your phone settings.",
+    "pushPending": "Setting up…",
+    "pushError": "Couldn't enable them.",
+    "pushUnavailable": "Not available in this environment.",
+    "pushUnsupported": {
+      "expo-go": "Expo Go can't receive push notifications on Android. Use the development build.",
+      "simulator": "Emulators can't receive push notifications.",
+      "no-project-id": "The app isn't linked to an Expo project yet (eas init)."
+    },
+    "pushTest": "Send test notification",
+    "pushTestSent": "Sent: it should arrive in a few seconds",
+    "pushTestError": "Couldn't send the test"
+  },
+  "dates": {
+    "today": "Today",
+    "yesterday": "Yesterday"
+  },
+  "newGroup": {
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "name": "Group name",
+    "namePlaceholder": "E.g. Support team",
+    "searchHint": "Search for people to add to the group.",
+    "error": "Couldn't create the group.",
+    "create": "Create group"
+  },
+  "channels": {
+    "open": "Open",
+    "pending": "Pending",
+    "join": "Join",
+    "request": "Request",
+    "approval": "Requires approval",
+    "search": "Search channels",
+    "error": "Couldn't join the channel.",
+    "empty": "No channels to show."
+  },
+  "info": {
+    "title": "Chat info",
+    "mute": "Mute notifications",
+    "pin": "Pin to top",
+    "leave": "Leave group",
+    "leaveChannel": "Leave channel",
+    "leaveTitle": "Leave the conversation?",
+    "leaveBody": "You'll stop receiving messages from {{name}}."
+  },
+  "conversationTypes": {
+    "direct": "Direct chat",
+    "group": "Group",
+    "channel": "Channel",
+    "broadcast": "Broadcast",
+    "bot": "Bot"
+  },
+  "roles": {
+    "owner": "Owner",
+    "admin": "Admin",
+    "moderator": "Moderator",
+    "viewer": "Viewer"
+  },
+  "attach": {
+    "title": "Attach",
+    "gallery": "Photos & videos",
+    "camera": "Camera",
+    "document": "Document",
+    "remove": "Remove attachment",
+    "tooMany": "You can attach up to {{count}} files per message.",
+    "cameraDenied": "No permission to use the camera. Enable it in your phone settings.",
+    "pickError": "Couldn't open the file."
+  }
+}
