@@ -16,6 +16,7 @@ export interface UserResponse {
   avatar_object_key: string | null;
   status: string | null;
   presence: string | null;
+  preferred_presence: string;
   presence_message: string | null;
   /** Estado de ausencia: cuándo vence y si el mensaje se auto-responde. */
   away_until: Date | null;
@@ -55,6 +56,7 @@ export function toUserResponse(row: UserRow | null | undefined): UserResponse | 
     avatar_object_key: row.avatar_object_key,
     status: row.status,
     presence: row.presence,
+    preferred_presence: row.preferred_presence || 'online',
     presence_message: row.presence_message,
     away_until: row.away_until,
     auto_reply_enabled: row.auto_reply_enabled ?? false,

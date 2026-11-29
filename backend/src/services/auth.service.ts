@@ -4,6 +4,9 @@ import crypto from 'crypto';
 import QRCode from 'qrcode';
 import config from '../config';
 import logger from '../config/logger';
+import { toAll } from '../config/eventBus';
+import { hasUserSockets } from '../config/socketStore';
+import { clearAutoAway } from '../config/presenceStore';
 import {
   userRepository,
   credentialRepository,
@@ -287,7 +290,8 @@ class AuthService {
       expiresAt,
     });
 
-    await userRepository.updatePresence(user.id, 'online');
+    const loginPresence = user.preferred_presence || 'online';
+    await userRepository.updatePresence(user.id, loginPresence);
 
     await auditRepository.log({
       actor_id: user.id,
@@ -448,7 +452,21 @@ class AuthService {
     if (session) {
       await sessionRepository.deactivate(session.id);
     }
-    await userRepository.updatePresence(userId, 'offline');
+    // Sólo pasar a offline si no queda otro dispositivo conectado y no tiene
+    // una ausencia programada activa.
+    const stillConnected = await hasUserSockets(userId);
+    if (!stillConnected) {
+      const dbUser = await userRepository.findById(userId);
+      const keepAway =
+        dbUser?.preferred_presence === 'away' &&
+        Boolean(dbUser.presence_message || dbUser.away_until || dbUser.auto_reply_enabled) &&
+        (!dbUser.away_until || new Date(dbUser.away_until as unknown as string).getTime() > Date.now());
+      if (!keepAway) {
+        await clearAutoAway(userId);
+        await userRepository.updatePresence(userId, 'offline');
+        toAll('presence:changed', { userId, presence: 'offline' });
+      }
+    }
     await auditRepository.log({
       actor_id: userId,
       action: 'user.logout',
@@ -462,7 +480,11 @@ class AuthService {
 
   async logoutAll(userId: string, exceptSessionId: string | null = null): Promise<void> {
     await sessionRepository.deactivateAllForUser(userId, exceptSessionId);
-    if (!exceptSessionId) await userRepository.updatePresence(userId, 'offline');
+    if (!exceptSessionId) {
+      await clearAutoAway(userId);
+      await userRepository.updatePresence(userId, 'offline');
+      toAll('presence:changed', { userId, presence: 'offline' });
+    }
     await auditRepository.log({
       actor_id: userId,
       action: 'user.logout_all',
@@ -656,7 +678,8 @@ class AuthService {
       userAgent,
       expiresAt,
     });
-    await userRepository.updatePresence(userId, 'online');
+    const loginPresence = user.preferred_presence || 'online';
+    await userRepository.updatePresence(userId, loginPresence);
     await credentialRepository.resetFailedAttempts(userId);
     await auditRepository.log({
       actor_id: userId,

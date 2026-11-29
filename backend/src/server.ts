@@ -5,7 +5,8 @@ import logger from './config/logger';
 import { closeDb } from './config/db';
 import { setup } from './config/migrate';
 import { ensureBuckets } from './config/storage';
-import { closeRedis } from './config/redis';
+import { closeRedis, isRedisEnabled } from './config/redis';
+import { userRepository } from './repositories';
 import { initSocket, closeSocket } from './socket';
 import { startJobs, stopJobs } from './jobs';
 
@@ -30,6 +31,17 @@ async function start(): Promise<void> {
       await ensureBuckets();
     } catch (err) {
       logger.warn({ err }, 'Storage not available — file storage will fail until connected');
+    }
+
+    // En instancia única, ningún cliente puede seguir conectado tras un reinicio:
+    // resetea cualquier `online` huérfano a `offline` (sin tocar `preferred_presence`).
+    if (!isRedisEnabled()) {
+      try {
+        const cleaned = await userRepository.resetStaleOnlineToOffline();
+        if (cleaned > 0) logger.info({ count: cleaned }, 'Reset stale online users on boot');
+      } catch (err) {
+        logger.warn({ err }, 'Failed to reset stale online users on boot');
+      }
     }
 
     // Create HTTP server and attach Socket.IO

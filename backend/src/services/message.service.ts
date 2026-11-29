@@ -204,7 +204,7 @@ class MessageService {
       for (const miembro of miembros) {
         if (miembro.user_id === autorId) continue;
         const ausente = await userRepository.findById(miembro.user_id);
-        if (!ausente?.auto_reply_enabled || !ausente.presence_message) continue;
+        if (!ausente?.auto_reply_enabled || !ausente.presence_message || ausente.presence !== 'away') continue;
         // Vencida pero todavía no barrida por el job.
         if (ausente.away_until && new Date(ausente.away_until).getTime() <= Date.now()) continue;
         if (!await userRepository.reservarAutoRespuesta(miembro.user_id, autorId, AUTO_REPLY_THROTTLE_HOURS)) continue;

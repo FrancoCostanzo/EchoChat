@@ -79,6 +79,14 @@ export const awayStateDto = Joi.object<AwayStateRequest>({
   auto_reply: Joi.boolean().default(false),
 });
 
+export interface UpdatePresenceRequest {
+  presence: Presence;
+}
+
+export const updatePresenceDto = Joi.object<UpdatePresenceRequest>({
+  presence: Joi.string().valid('online', 'offline', 'away', 'busy', 'dnd').required(),
+});
+
 export interface ChangePasswordRequest {
   current_password: string;
   new_password: string;

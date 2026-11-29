@@ -5,7 +5,7 @@ import config from './config';
 import logger from './config/logger';
 import { isRedisEnabled, createRedisClient } from './config/redis';
 import { setSocketServer, registerSocket, unregisterSocket } from './config/socketStore';
-import { isAutoAway, clearAutoAway } from './config/presenceStore';
+import { isAutoAway, clearAutoAway, markAutoAway } from './config/presenceStore';
 import { onRealtime } from './config/eventBus';
 import { registerCollector } from './utils/clusterMetrics';
 import { authService, callService } from './services';
@@ -48,6 +48,22 @@ function cancelOfflineTimer(userId: string): void {
   }
 }
 
+function hasActiveScheduledAway(dbUser: Row<'users'> | null | undefined): boolean {
+  if (!dbUser || dbUser.preferred_presence !== 'away') return false;
+  if (!dbUser.presence_message && !dbUser.away_until && !dbUser.auto_reply_enabled) return false;
+  if (dbUser.away_until && new Date(dbUser.away_until as unknown as string).getTime() <= Date.now()) {
+    return false;
+  }
+  return true;
+}
+
+function resolveConnectedPresence(dbUser: Row<'users'> | null | undefined): string {
+  const preferred = dbUser?.preferred_presence || 'online';
+  if (preferred === 'offline') return 'offline';
+  if (preferred === 'away' || preferred === 'busy' || preferred === 'dnd') return preferred;
+  return 'online';
+}
+
 function scheduleOffline(userId: string): void {
   cancelOfflineTimer(userId);
   const timer = setTimeout(async () => {
@@ -58,6 +74,13 @@ function scheduleOffline(userId: string): void {
     try {
       const sockets = await io.in(`user:${userId}`).fetchSockets();
       if (sockets.length === 0) {
+        const dbUser = await userRepository.findById(userId);
+        // Si tiene una ausencia activa (p. ej. "De vacaciones hasta el viernes"),
+        // mantenemos `away` aunque cierre la app para que los demás sigan viendo el aviso.
+        if (hasActiveScheduledAway(dbUser)) {
+          await clearAutoAway(userId);
+          return;
+        }
         await updatePresence(userId, 'offline');
       }
     } catch (err) {
@@ -146,18 +169,12 @@ async function initSocket(httpServer: HttpServer): Promise<Server> {
       logger.warn({ err: (err as Error).message, userId }, 'Failed to join conversation rooms');
     }
 
-    // ── Restore presence on connect (debounced disconnect avoids F5 → offline) ─
+    // ── Restore presence on connect (respects preferred_presence incl. invisible/dnd/busy) ─
     cancelOfflineTimer(userId);
     try {
       const dbUser = await userRepository.findById(userId);
-      if (dbUser?.presence === 'offline') {
-        await updatePresence(userId, 'online');
-      } else if (dbUser?.presence) {
-        await userRepository.updatePresence(userId, dbUser.presence);
-        servidor.emit('presence:changed', { userId, presence: dbUser.presence });
-      } else {
-        await updatePresence(userId, 'online');
-      }
+      const target = resolveConnectedPresence(dbUser);
+      await updatePresence(userId, target);
     } catch (err) {
       logger.warn({ err: (err as Error).message, userId }, 'Failed to restore presence on connect');
       await updatePresence(userId, 'online');
@@ -172,17 +189,39 @@ async function initSocket(httpServer: HttpServer): Promise<Server> {
     // The client emits this (throttled) on user interaction. It refreshes
     // last_seen_at so the timeout job doesn't mark active users as away,
     // and restores 'online' when the away state was set by that job.
-    // A manual away/busy/dnd from Settings is never overridden here.
+    // A manual away/busy/dnd/offline preference is never overridden here.
     socket.on('presence:active', async () => {
       try {
         if (await isAutoAway(userId)) {
-          // updatePresence ya borra la marca de auto-away.
-          await updatePresence(userId, 'online');
+          const dbUser = await userRepository.findById(userId);
+          if ((dbUser?.preferred_presence || 'online') === 'online') {
+            // updatePresence ya borra la marca de auto-away.
+            await updatePresence(userId, 'online');
+          } else {
+            await clearAutoAway(userId);
+            await userRepository.touchLastSeen(userId);
+          }
         } else {
           await userRepository.touchLastSeen(userId);
         }
       } catch (err) {
         logger.warn({ err: (err as Error).message, userId }, 'Failed to process activity heartbeat');
+      }
+    });
+
+    // ── System idle / lock-screen (Desktop Electron powerMonitor) ───
+    // Cuando el SO se bloquea o suspende, pasamos a auto-away de inmediato
+    // sin esperar el cron de 5 min — sólo si el usuario estaba en 'online' automático.
+    socket.on('presence:idle', async () => {
+      try {
+        const dbUser = await userRepository.findById(userId);
+        if (dbUser?.presence === 'online' && (dbUser.preferred_presence || 'online') === 'online') {
+          await markAutoAway(userId);
+          await userRepository.updatePresence(userId, 'away');
+          servidor.emit('presence:changed', { userId, presence: 'away' });
+        }
+      } catch (err) {
+        logger.warn({ err: (err as Error).message, userId }, 'Failed to process system idle event');
       }
     });
 

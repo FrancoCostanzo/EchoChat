@@ -229,8 +229,12 @@ class UserRepository extends BaseRepository<UserRow> {
   }
 
   async updateProfile(id: string, fields: UpdateProfileRequest): Promise<UserRow | null> {
-    const changes = pick(fields, ['display_name', 'email', 'phone_extension', 'department', 'job_title',
+    const changes: Record<string, unknown> = pick(fields, ['display_name', 'email', 'phone_extension', 'department', 'job_title',
       'presence', 'presence_message', 'timezone', 'locale'] as const);
+    if (changes.presence !== undefined) {
+      changes.preferred_presence = changes.presence;
+      changes.last_seen_at = now();
+    }
     if (Object.keys(changes).length === 0) return this.findById(id);
     const row = await this.db.updateTable('users').set(changes).where('id', '=', id).returningAll().executeTakeFirst();
     return row as UserRow;
@@ -238,27 +242,39 @@ class UserRepository extends BaseRepository<UserRow> {
 
   // ── Estado de ausencia ──────────────────────────────────────────────────
   /**
-   * Activa la ausencia. La presencia pasa a `away` acá mismo: es una elección
-   * manual, así que el heartbeat de actividad no la va a pisar (sólo revierte
-   * las ausencias que puso el job).
+   * Activa la ausencia. La presencia y la preferencia pasan a `away` acá mismo:
+   * es una elección manual, así que el heartbeat de actividad no la va a pisar
+   * (sólo revierte las ausencias que puso el job).
    */
   async setAwayState(
     id: string,
     { message, until, autoReply }: { message: string; until?: Date | string | null; autoReply: boolean },
   ): Promise<UserRow | undefined> {
     const row = await this.db.updateTable('users')
-      .set({ presence: 'away', presence_message: message, away_until: until || null, auto_reply_enabled: autoReply })
+      .set({
+        presence: 'away',
+        preferred_presence: 'away',
+        presence_message: message,
+        away_until: until || null,
+        auto_reply_enabled: autoReply,
+        last_seen_at: now(),
+      })
       .where('id', '=', id)
       .returningAll()
       .executeTakeFirst();
     return row as UserRow | undefined;
   }
 
-  /** Vuelve de la ausencia. `presence` sólo se toca si seguía en `away`. */
-  async clearAwayState(id: string): Promise<UserRow | undefined> {
+  /**
+   * Vuelve de la ausencia. Si la presencia seguía en `away`, vuelve a `online`
+   * cuando hay conexión activa o a `offline` si venció sin dispositivos conectados.
+   */
+  async clearAwayState(id: string, isConnected = true): Promise<UserRow | undefined> {
+    const nextPresence = isConnected ? 'online' : 'offline';
     const row = await this.db.updateTable('users')
       .set((eb) => ({
-        presence: eb.case().when('presence', '=', 'away').then('online').else(eb.ref('presence')).end(),
+        presence: eb.case().when('presence', '=', 'away').then(nextPresence).else(eb.ref('presence')).end(),
+        preferred_presence: eb.case().when('preferred_presence', '=', 'away').then('online').else(eb.ref('preferred_presence')).end(),
         presence_message: null,
         away_until: null,
         auto_reply_enabled: false,
@@ -309,6 +325,7 @@ class UserRepository extends BaseRepository<UserRow> {
     return row as UserRow;
   }
 
+  /** Actualiza sólo la presencia efectiva (conexión, desconexión, auto-away). */
   async updatePresence(id: string, presence: string): Promise<UserRow> {
     const row = await this.db.updateTable('users')
       .set({ presence, last_seen_at: now() })
@@ -316,6 +333,39 @@ class UserRepository extends BaseRepository<UserRow> {
       .returningAll()
       .executeTakeFirst();
     return row as UserRow;
+  }
+
+  /** Elección manual de estado: persiste `preferred_presence` y actualiza `presence`. */
+  async setManualPresence(id: string, presence: string, clearAwayFields = false): Promise<UserRow | undefined> {
+    const patch: Record<string, unknown> = {
+      presence,
+      preferred_presence: presence,
+      last_seen_at: now(),
+    };
+    if (clearAwayFields) {
+      patch.presence_message = null;
+      patch.away_until = null;
+      patch.auto_reply_enabled = false;
+    }
+    const row = await this.db.updateTable('users')
+      .set(patch)
+      .where('id', '=', id)
+      .returningAll()
+      .executeTakeFirst();
+    return row as UserRow | undefined;
+  }
+
+  /**
+   * Al arrancar una instancia única tras un corte abrupto, nadie tiene sockets
+   * todavía: limpia cualquier `online` huérfano para evitar usuarios fantasma.
+   */
+  async resetStaleOnlineToOffline(): Promise<number> {
+    const rows = await this.db.updateTable('users')
+      .set({ presence: 'offline' })
+      .where('presence', '=', 'online')
+      .returning('id')
+      .execute();
+    return rows.length;
   }
 
   // Activity heartbeat: keeps the presence timeout job at bay without
@@ -365,6 +415,7 @@ class UserRepository extends BaseRepository<UserRow> {
     const rows = await this.db.updateTable('users')
       .set({ presence: 'away' })
       .where('presence', '=', 'online')
+      .where('preferred_presence', '=', 'online')
       .where('last_seen_at', 'is not', null)
       .where('last_seen_at', '<', nowMinus(minutes, 'minutes'))
       .returning('id')

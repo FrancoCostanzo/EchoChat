@@ -21,6 +21,26 @@ export function setSocketServer(io: Server | null): void {
   servidor = io;
 }
 
+export function isSocketServerReady(): boolean {
+  return servidor !== null;
+}
+
+/**
+ * Comprueba si el usuario tiene al menos un socket activo en el cluster
+ * (o en este proceso cuando no hay adapter Redis / Socket.IO aún no arrancó).
+ */
+export async function hasUserSockets(userId: string): Promise<boolean> {
+  if (!servidor) {
+    return (connectedUsers.get(userId)?.size ?? 0) > 0;
+  }
+  try {
+    const sockets = await servidor.in(`user:${userId}`).fetchSockets();
+    return sockets.length > 0;
+  } catch {
+    return (connectedUsers.get(userId)?.size ?? 0) > 0;
+  }
+}
+
 export function registerSocket(socketId: string, userId: string): void {
   connectedSockets.set(socketId, userId);
   let sockets = connectedUsers.get(userId);

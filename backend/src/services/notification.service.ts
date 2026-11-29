@@ -326,9 +326,16 @@ class NotificationService {
     return { ...flags, quiet: locked ? false : await this.isQuietNow(userId) };
   }
 
-  /** ¿El usuario está en no molestar, en su franja de silencio o en un día sin avisos? */
+  /** ¿El usuario está en no molestar (estado `dnd` o ajuste DND), en su franja de silencio o en un día sin avisos? */
   async isQuietNow(userId: string): Promise<boolean> {
-    const settings = await notificationRepository.findSettings(userId);
+    const [settings, usuario] = await Promise.all([
+      notificationRepository.findSettings(userId),
+      userRepository.findById(userId),
+    ]);
+
+    // Ponerse en "No molestar" en el selector de presencia silencia de verdad
+    // notificaciones y llamadas, incluso si nunca tocó los ajustes de DND.
+    if (usuario?.presence === 'dnd') return true;
     if (!settings) return false;
 
     if (settings.dnd_enabled) {
@@ -340,8 +347,6 @@ class NotificationService {
     const hasHours = Boolean(settings.quiet_hours_start && settings.quiet_hours_end);
     if (!hasDays && !hasHours) return false;
 
-    // Sólo vamos a buscar la zona horaria cuando hay algo que evaluar.
-    const usuario = await userRepository.findById(userId);
     const { minutos, dia } = momentoLocal(usuario?.timezone);
     if (hasDays && settings.quiet_days.includes(dia)) return true;
     return hasHours && enHorarioSilencioso(

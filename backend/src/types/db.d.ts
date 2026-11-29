@@ -648,6 +648,7 @@ export interface Users {
   locale: Generated<string | null>;
   metadata: Generated<Json | null>;
   phone_extension: string | null;
+  preferred_presence: Generated<string>;
   presence: Generated<string | null>;
   presence_message: string | null;
   status: Generated<string | null>;

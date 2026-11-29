@@ -58,6 +58,9 @@ class UserService {
 
   async updateProfile(userId: string, data: UpdateProfileRequest) {
     const before = await userRepository.findById(userId);
+    if (data.presence !== undefined) {
+      await clearAutoAway(userId);
+    }
     const user = await userRepository.updateProfile(userId, data);
     if (!user) throw new NotFoundError('User');
     await auditRepository.log({
@@ -70,6 +73,14 @@ class UserService {
       data_before: { display_name: before?.display_name, email: before?.email, department: before?.department, job_title: before?.job_title },
       data_after: data,
     });
+    if (data.presence !== undefined || data.presence_message !== undefined) {
+      toAll('presence:changed', {
+        userId,
+        presence: user.presence,
+        ...(data.presence !== undefined ? { preferred_presence: user.preferred_presence } : {}),
+        ...(data.presence_message !== undefined ? { presence_message: user.presence_message } : {}),
+      });
+    }
     logger.info({ userId }, 'Profile updated');
     return withAvatarUrl(toUserResponse(user));
   }
@@ -163,9 +174,25 @@ class UserService {
   async updatePresence(userId: string, presence: string) {
     // A manual choice supersedes a job-set away.
     await clearAutoAway(userId);
-    const user = await userRepository.updatePresence(userId, presence);
+    const before = await userRepository.findById(userId);
+    if (!before) throw new NotFoundError('User');
+
+    // Al volver de una ausencia programada o con auto-respuesta, limpiamos esos
+    // campos para no seguir auto-respondiendo mientras el usuario figura online.
+    const hadScheduledAway = Boolean(before.away_until || before.auto_reply_enabled);
+    const clearAwayFields = presence !== 'away' && hadScheduledAway;
+
+    const user = await userRepository.setManualPresence(userId, presence, clearAwayFields);
     if (!user) throw new NotFoundError('User');
-    toAll('presence:changed', { userId, presence });
+
+    toAll('presence:changed', {
+      userId,
+      presence: user.presence,
+      preferred_presence: user.preferred_presence,
+      ...(clearAwayFields
+        ? { presence_message: null, away_until: null, auto_reply_enabled: false }
+        : {}),
+    });
     return toUserResponse(user);
   }
 
@@ -185,19 +212,26 @@ class UserService {
     toAll('presence:changed', {
       userId,
       presence: user.presence,
+      preferred_presence: user.preferred_presence,
       presence_message: user.presence_message,
+      away_until: user.away_until,
+      auto_reply_enabled: user.auto_reply_enabled ?? false,
     });
     logger.info({ userId, until: user.away_until }, 'Away state set');
     return toUserResponse(user);
   }
 
   async clearAway(userId: string) {
-    const user = await userRepository.clearAwayState(userId);
+    await clearAutoAway(userId);
+    const user = await userRepository.clearAwayState(userId, true);
     if (!user) throw new NotFoundError('User');
     toAll('presence:changed', {
       userId,
       presence: user.presence,
+      preferred_presence: user.preferred_presence,
       presence_message: null,
+      away_until: null,
+      auto_reply_enabled: false,
     });
     logger.info({ userId }, 'Away state cleared');
     return toUserResponse(user);
