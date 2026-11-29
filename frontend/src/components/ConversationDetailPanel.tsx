@@ -1005,13 +1005,8 @@ export default function ConversationDetailPanel({
     );
   }
 
-  const tabListClassName = [
-    'flex gap-1 border-none bg-transparent p-0',
-    '**:data-[slot=tabs-tab]:rounded-lg **:data-[slot=tabs-tab]:px-2.5 **:data-[slot=tabs-tab]:py-1.5',
-    '**:data-[slot=tabs-tab]:text-[12px] **:data-[slot=tabs-tab]:font-medium **:data-[slot=tabs-tab]:text-ink-200',
-    '**:data-[slot=tabs-tab]:data-[selected=true]:text-foreground',
-    '**:data-[slot=tabs-indicator]:rounded-lg **:data-[slot=tabs-indicator]:bg-ink-700',
-  ].join(' ');
+  const tabItemClassName =
+    'w-auto shrink-0 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium text-ink-200 transition-colors data-[selected=true]:text-foreground';
 
   // Expanded drawer — full height of the chat card so the header lines up with the chat header
   return (
@@ -1021,7 +1016,7 @@ export default function ConversationDetailPanel({
       exit={{ x: 24, opacity: 0 }}
       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
       className={[
-        'echo-sidebar-bg echo-border absolute inset-y-0 right-0 z-20 flex w-full flex-col border-l shadow-2xl md:static md:z-0 md:w-80 md:shrink-0 md:shadow-none',
+        'echo-sidebar-bg echo-border absolute inset-y-0 right-0 z-20 flex w-full flex-col border-l shadow-2xl md:static md:z-0 md:w-[352px] md:shrink-0 md:shadow-none',
         className,
       ].filter(Boolean).join(' ')}
     >
@@ -1045,13 +1040,13 @@ export default function ConversationDetailPanel({
         variant="secondary"
         className="flex min-h-0 flex-1 flex-col"
       >
-        <Tabs.ListContainer className="echo-border shrink-0 border-b bg-transparent px-2 py-1.5">
-          <Tabs.List aria-label={t('chat.detailTitle')} className={tabListClassName}>
-            <Tabs.Tab id="info">{t('chat.detailTabInfo')}<Tabs.Indicator /></Tabs.Tab>
-            {!isDirect && <Tabs.Tab id="members">{t('chat.memberPanel')}<Tabs.Indicator /></Tabs.Tab>}
-            <Tabs.Tab id="media">{t('chat.detailTabMedia')}<Tabs.Indicator /></Tabs.Tab>
-            <Tabs.Tab id="files">{t('chat.detailTabFiles')}<Tabs.Indicator /></Tabs.Tab>
-            <Tabs.Tab id="links">{t('chat.detailTabLinks')}<Tabs.Indicator /></Tabs.Tab>
+        <Tabs.ListContainer className="echo-border shrink-0 overflow-x-auto border-b bg-transparent px-2 py-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <Tabs.List aria-label={t('chat.detailTitle')} className="flex w-full min-w-max items-center justify-between gap-0.5 border-none bg-transparent p-0">
+            <Tabs.Tab id="info" className={tabItemClassName}>{t('chat.detailTabInfo')}<Tabs.Indicator /></Tabs.Tab>
+            {!isDirect && <Tabs.Tab id="members" className={tabItemClassName}>{t('chat.memberPanel')}<Tabs.Indicator /></Tabs.Tab>}
+            <Tabs.Tab id="media" className={tabItemClassName}>{t('chat.detailTabMedia')}<Tabs.Indicator /></Tabs.Tab>
+            <Tabs.Tab id="files" className={tabItemClassName}>{t('chat.detailTabFiles')}<Tabs.Indicator /></Tabs.Tab>
+            <Tabs.Tab id="links" className={tabItemClassName}>{t('chat.detailTabLinks')}<Tabs.Indicator /></Tabs.Tab>
           </Tabs.List>
         </Tabs.ListContainer>
 
