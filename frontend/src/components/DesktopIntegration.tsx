@@ -5,8 +5,10 @@ import { toast } from '@heroui/react';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
 import { useNotificationStore } from '@/stores/notificationStore';
+import { usersApi } from '@/lib/endpoints';
 import ScreenPicker from '@/components/ScreenPicker';
 import {
+  onDesktopTrayPresenceSelect,
   onOpenConversation,
   onSsoResult,
   onUpdateReady,
@@ -14,6 +16,7 @@ import {
   setDesktopBadge,
   setDesktopMenuLabels,
   setDesktopTrayLabels,
+  setDesktopTrayPresence,
   watchWindowFocus,
 } from '@/lib/desktop';
 
@@ -28,6 +31,8 @@ export default function DesktopIntegration() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const loginWithToken = useAuthStore((s) => s.loginWithToken);
+  const user = useAuthStore((s) => s.user);
+  const updateUser = useAuthStore((s) => s.updateUser);
 
   const totalUnread = useChatStore((s) =>
     s.conversations.reduce((total, c) => total + (c.unread_count || 0), 0),
@@ -44,6 +49,14 @@ export default function DesktopIntegration() {
       changeServer: t('desktop.tray.changeServer'),
       quit: t('desktop.tray.quit'),
       tooltip: t('desktop.tray.tooltip'),
+      status: t('settings.status'),
+      statusOptions: {
+        online: t('settings.presenceOptions.online'),
+        away: t('settings.presenceOptions.away'),
+        busy: t('settings.presenceOptions.busy'),
+        dnd: t('settings.presenceOptions.dnd'),
+        offline: t('settings.presenceOptions.offline'),
+      },
     });
 
     setDesktopMenuLabels({
@@ -65,6 +78,35 @@ export default function DesktopIntegration() {
   }, [t, i18n.language]);
 
   useEffect(() => watchWindowFocus(), []);
+
+  // Sincroniza el estado de presencia actual con el submenú de bandeja.
+  useEffect(() => {
+    const active = user?.preferred_presence || user?.presence || 'online';
+    setDesktopTrayPresence(active);
+  }, [user?.preferred_presence, user?.presence]);
+
+  // Permite cambiar el estado directamente desde el ícono de bandeja del SO.
+  useEffect(
+    () =>
+      onDesktopTrayPresenceSelect((presence) => {
+        if (!useAuthStore.getState().user) return;
+        usersApi
+          .updatePresence(presence)
+          .then(({ data }) => {
+            updateUser({
+              presence: data.presence,
+              preferred_presence: data.preferred_presence,
+              presence_message: data.presence_message,
+              away_until: data.away_until,
+              auto_reply_enabled: data.auto_reply_enabled,
+            });
+          })
+          .catch(() => {
+            toast.danger(t('common.error'));
+          });
+      }),
+    [updateUser, t],
+  );
 
   useEffect(
     () => onOpenConversation((conversationId) => navigate(`/chat/${conversationId}`)),

@@ -1114,15 +1114,23 @@ function PresenceTab() {
   const { t } = useTranslation();
   const user = useAuthStore((s) => s.user);
   const updateUser = useAuthStore((s) => s.updateUser);
-  const [presence, setPresence] = useState(user?.presence || 'online');
   const [loading, setLoading] = useState(false);
 
+  const presence = user?.preferred_presence || user?.presence || 'online';
+
   const handleUpdate = async (value: string) => {
-    setPresence(value);
     setLoading(true);
     try {
-      await usersApi.updatePresence(value);
-      updateUser({ presence: value });
+      const { data } = await usersApi.updatePresence(value);
+      updateUser({
+        presence: data.presence,
+        preferred_presence: data.preferred_presence,
+        presence_message: data.presence_message,
+        away_until: data.away_until,
+        auto_reply_enabled: data.auto_reply_enabled,
+      });
+    } catch (err) {
+      toast.danger((err instanceof Error && err.message) || t('common.error'));
     } finally {
       setLoading(false);
     }
@@ -1132,20 +1140,30 @@ function PresenceTab() {
     <div className="flex flex-col gap-4">
     <SettingsCard icon={Wifi} title={t('settings.presenceStatus')}>
       <div className="flex flex-col gap-2">
-        {PRESENCE_OPTIONS.map(({ key, dotClass, icon: Icon }) => (
-          <SettingsOptionButton
-            key={key}
-            selected={presence === key}
-            disabled={loading}
-            onPress={() => handleUpdate(key)}
-          >
-            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dotClass}`} />
-            <Icon size={15} className="shrink-0 text-ink-200" />
-            <span className="min-w-0 flex-1 text-sm font-medium">
-              {t(`settings.presenceOptions.${key}`)}
-            </span>
-          </SettingsOptionButton>
-        ))}
+        {PRESENCE_OPTIONS.map(({ key, dotClass, icon: Icon }) => {
+          const hintKey = key === 'dnd' ? 'settings.presenceHints.dnd' : key === 'offline' ? 'settings.presenceHints.offline' : null;
+          return (
+            <SettingsOptionButton
+              key={key}
+              selected={presence === key}
+              disabled={loading}
+              onPress={() => handleUpdate(key)}
+            >
+              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dotClass}`} />
+              <Icon size={15} className="shrink-0 text-ink-200" />
+              <span className="min-w-0 flex-1 text-left">
+                <span className="block text-sm font-medium">
+                  {t(`settings.presenceOptions.${key}`)}
+                </span>
+                {hintKey && (
+                  <span className="block text-[11px] text-ink-300">
+                    {t(hintKey)}
+                  </span>
+                )}
+              </span>
+            </SettingsOptionButton>
+          );
+        })}
       </div>
     </SettingsCard>
     <AwayCard />
@@ -1171,6 +1189,13 @@ function AwayCard() {
   const [autoReply, setAutoReply] = useState(!!user?.auto_reply_enabled);
   const [guardando, setGuardando] = useState(false);
 
+  // Sincroniza si la ausencia vence en segundo plano o cambia desde otro dispositivo.
+  useEffect(() => {
+    setMensaje(user?.presence_message || '');
+    setHasta(isoToCalendarDateTime(user?.away_until));
+    setAutoReply(!!user?.auto_reply_enabled);
+  }, [user?.presence_message, user?.away_until, user?.auto_reply_enabled]);
+
   const guardar = async () => {
     if (!mensaje.trim()) return;
     setGuardando(true);
@@ -1182,6 +1207,7 @@ function AwayCard() {
       });
       updateUser({
         presence: data.presence,
+        preferred_presence: data.preferred_presence,
         presence_message: data.presence_message,
         away_until: data.away_until,
         auto_reply_enabled: data.auto_reply_enabled,
@@ -1203,6 +1229,7 @@ function AwayCard() {
       setAutoReply(false);
       updateUser({
         presence: data.presence,
+        preferred_presence: data.preferred_presence,
         presence_message: null,
         away_until: null,
         auto_reply_enabled: false,

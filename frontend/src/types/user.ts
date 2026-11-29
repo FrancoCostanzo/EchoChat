@@ -21,6 +21,7 @@ export interface UserResponse {
   avatar_object_key: string | null;
   status: string | null;
   presence: string | null;
+  preferred_presence?: string;
   presence_message: string | null;
   /** Estado de ausencia: cuándo vence y si el mensaje se auto-responde en DMs. */
   away_until: string | null;

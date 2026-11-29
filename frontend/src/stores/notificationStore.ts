@@ -152,11 +152,15 @@ export const useNotificationStore = create<NotificationState>()((set, get) => ({
       }
     }
     if (pref && !pref.in_app_enabled) return { alert: false, quiet: true };
-    const timezone = useAuthStore.getState().user?.timezone;
-    return { alert: true, quiet: isQuiet(settings, timezone) };
+    const authUser = useAuthStore.getState().user;
+    return {
+      alert: true,
+      quiet: authUser?.presence === 'dnd' || isQuiet(settings, authUser?.timezone),
+    };
   },
 
   playAlertSound: () => {
+    if (useAuthStore.getState().user?.presence === 'dnd') return;
     const { settings } = get();
     if (!settings) {
       playMessageSound('ping', 70);

@@ -858,8 +858,8 @@ export default function ConversationPage() {
                 />
                 <h2 className="echo-display truncate text-xl font-semibold leading-tight md:text-2xl">{convName}</h2>
                 {conversation.member_presence && (
-                  <span className="hidden md:inline-block shrink-0 border-l border-ink-400/40 pl-3 text-[13px] capitalize text-ink-200">
-                    {conversation.member_presence}
+                  <span className="hidden md:inline-block shrink-0 border-l border-ink-400/40 pl-3 text-[13px] text-ink-200">
+                    {t(`settings.presenceOptions.${conversation.member_presence}`, conversation.member_presence)}
                   </span>
                 )}
                 {/* Estado de ausencia: por qué no está, no sólo que no está. */}

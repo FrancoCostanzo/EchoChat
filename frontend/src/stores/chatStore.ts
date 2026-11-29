@@ -4,7 +4,7 @@ import type { Socket } from 'socket.io-client';
 import i18n from '@/lib/i18n';
 import { conversationsApi, messagesApi } from '@/lib/endpoints';
 import { connectSocket, disconnectSocket, getSocket } from '@/lib/socket';
-import { isAppFocused, showDesktopNotification } from '@/lib/desktop';
+import { isAppFocused, onDesktopSystemActivity, showDesktopNotification } from '@/lib/desktop';
 import { useAuthStore } from '@/stores/authStore';
 import { useCallStore } from '@/stores/callStore';
 import { useNotificationStore } from '@/stores/notificationStore';
@@ -45,19 +45,31 @@ let _activityCleanup: (() => void) | null = null;
 function startActivityHeartbeat(socket: Socket): void {
   _activityCleanup?.();
   let lastPing = 0;
-  const ping = () => {
+  const emitActive = (force = false) => {
     const now = Date.now();
-    if (now - lastPing < ACTIVITY_THROTTLE_MS) return;
+    if (!force && now - lastPing < ACTIVITY_THROTTLE_MS) return;
     lastPing = now;
     if (socket.connected) socket.emit('presence:active');
   };
-  const onVisible = () => { if (!document.hidden) ping(); };
+  const ping = () => {
+    if (document.hidden) return;
+    emitActive(false);
+  };
+  const onVisible = () => { if (!document.hidden) emitActive(false); };
   const events: (keyof WindowEventMap)[] = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'];
   for (const ev of events) window.addEventListener(ev, ping, { passive: true });
   document.addEventListener('visibilitychange', onVisible);
+  // En Electron, `powerMonitor` avisa actividad del SO incluso minimizado en
+  // la bandeja, y también bloqueo de pantalla / suspensión para pasar a away.
+  const offSystem = onDesktopSystemActivity((state) => {
+    if (!socket.connected) return;
+    if (state === 'active') emitActive(false);
+    else if (state === 'idle') socket.emit('presence:idle');
+  });
   _activityCleanup = () => {
     for (const ev of events) window.removeEventListener(ev, ping);
     document.removeEventListener('visibilitychange', onVisible);
+    offSystem();
     _activityCleanup = null;
   };
 }
@@ -441,29 +453,46 @@ export const useChatStore = create<ChatState>()((set, get) => ({
       toast.danger(i18n.t('schedule.failed', { error: error || '' }));
     });
 
-    socket.on('presence:changed', (evento: { userId: string; presence: string; presence_message?: string | null }) => {
-      const { userId, presence } = evento;
-      // El mensaje de ausencia sólo viaja cuando cambia (activar/limpiar/vencer):
-      // los eventos de presencia comunes no lo traen y no deben pisarlo.
-      const cambiaMensaje = 'presence_message' in evento;
-      set((state) => ({
-        onlineUsers: { ...state.onlineUsers, [userId]: presence },
-        conversations: state.conversations.map((c) =>
-          c.other_user_id === userId || (c as ConversationResponse & { member_user_id?: string }).member_user_id === userId
-            ? {
-                ...c,
-                member_presence: presence,
-                member_presence_message: cambiaMensaje ? evento.presence_message ?? null : c.member_presence_message,
-              }
-            : c,
-        ),
-      }));
-      if (userId === get().activeUserId) {
-        useAuthStore.getState().updateUser(
-          cambiaMensaje ? { presence, presence_message: evento.presence_message ?? null } : { presence },
-        );
-      }
-    });
+    socket.on(
+      'presence:changed',
+      (evento: {
+        userId: string;
+        presence: string;
+        preferred_presence?: string;
+        presence_message?: string | null;
+        away_until?: string | null;
+        auto_reply_enabled?: boolean;
+      }) => {
+        const { userId, presence } = evento;
+        // El mensaje de ausencia sólo viaja cuando cambia (activar/limpiar/vencer):
+        // los eventos de presencia comunes no lo traen y no deben pisarlo.
+        const cambiaMensaje = 'presence_message' in evento;
+        set((state) => ({
+          onlineUsers: { ...state.onlineUsers, [userId]: presence },
+          conversations: state.conversations.map((c) =>
+            c.other_user_id === userId || (c as ConversationResponse & { member_user_id?: string }).member_user_id === userId
+              ? {
+                  ...c,
+                  member_presence: presence,
+                  member_presence_message: cambiaMensaje ? evento.presence_message ?? null : c.member_presence_message,
+                }
+              : c,
+          ),
+        }));
+        if (userId === get().activeUserId) {
+          const patch: Partial<import('@/types/user').AuthenticatedUser> = { presence };
+          if ('preferred_presence' in evento && evento.preferred_presence) {
+            patch.preferred_presence = evento.preferred_presence;
+          }
+          if (cambiaMensaje) patch.presence_message = evento.presence_message ?? null;
+          if ('away_until' in evento) patch.away_until = evento.away_until ?? null;
+          if ('auto_reply_enabled' in evento && typeof evento.auto_reply_enabled === 'boolean') {
+            patch.auto_reply_enabled = evento.auto_reply_enabled;
+          }
+          useAuthStore.getState().updateUser(patch);
+        }
+      },
+    );
   },
 
   destroySocket: () => {

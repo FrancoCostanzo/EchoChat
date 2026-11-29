@@ -644,6 +644,13 @@
       "dnd": "Do not disturb",
       "offline": "Offline"
     },
+    "presenceHints": {
+      "dnd": "Silences notifications and calls",
+      "offline": "Appear invisible to others"
+    },
+    "customStatusPlaceholder": "What are you working on?",
+    "scheduleAway": "Schedule away",
+    "profileTab": "Profile",
     "accentColors": {
       "blurple": "Blurple",
       "blue": "Blue",

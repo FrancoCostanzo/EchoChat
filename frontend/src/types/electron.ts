@@ -35,6 +35,14 @@ export interface TrayLabels {
   changeServer: string;
   quit: string;
   tooltip: string;
+  status?: string;
+  statusOptions?: {
+    online: string;
+    away: string;
+    busy: string;
+    dnd: string;
+    offline: string;
+  };
 }
 
 /** Etiquetas del menú de aplicación (Edit + macOS app/window menu), ya traducidas. */
@@ -101,6 +109,9 @@ export interface ElectronAPI {
   onOpenConversation: (callback: (conversationId: string) => void) => () => void;
 
   setTrayLabels: (labels: TrayLabels) => void;
+  setTrayPresence?: (presence: string) => void;
+  onTrayPresenceSelect?: (callback: (presence: string) => void) => () => void;
+  onSystemActivity?: (callback: (state: 'active' | 'idle') => void) => () => void;
   setMenuLabels: (labels: MenuLabels) => void;
 
   /** Se dispara cuando ya se descargó una versión nueva. Devuelve la función para desuscribirse. */

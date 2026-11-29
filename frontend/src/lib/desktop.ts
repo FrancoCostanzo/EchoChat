@@ -22,6 +22,18 @@ export function setDesktopTrayLabels(labels: TrayLabels): void {
   window.electronAPI?.setTrayLabels(labels);
 }
 
+export function setDesktopTrayPresence(presence: string): void {
+  window.electronAPI?.setTrayPresence?.(presence);
+}
+
+export function onDesktopTrayPresenceSelect(callback: (presence: string) => void): () => void {
+  return window.electronAPI?.onTrayPresenceSelect?.(callback) ?? (() => {});
+}
+
+export function onDesktopSystemActivity(callback: (state: 'active' | 'idle') => void): () => void {
+  return window.electronAPI?.onSystemActivity?.(callback) ?? (() => {});
+}
+
 export function setDesktopMenuLabels(labels: MenuLabels): void {
   window.electronAPI?.setMenuLabels(labels);
 }

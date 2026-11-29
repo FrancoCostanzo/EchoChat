@@ -37,6 +37,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
 import { isConversationMuted } from '@/stores/notificationStore';
 import UserAvatar from '@/components/UserAvatar';
+import PresenceQuickMenu from '@/components/PresenceQuickMenu';
 import ServerOrbitDock from '@/components/ServerOrbitDock';
 import CommandPalette from '@/components/CommandPalette';
 import CanvasPanel from '@/components/CanvasPanel';
@@ -289,23 +290,10 @@ function ConversationItem({
 function UserPanel() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const user = useAuthStore((s) => s.user);
 
   return (
     <div className="flex items-center gap-2 bg-ink-850 px-2 py-2">
-      <Button
-        variant="ghost"
-        onPress={() => navigate('/settings/profile')}
-        className="flex h-auto min-w-0 flex-1 items-center justify-start gap-2 rounded-md px-1 py-1 transition-colors hover:bg-ink-800"
-      >
-        <UserAvatar user={user} size="sm" showStatus />
-        <div className="min-w-0 flex-1 text-left">
-          <p className="truncate text-[13px] font-semibold leading-tight">{user?.display_name}</p>
-          <p className="truncate text-[11px] text-ink-200">
-            {user?.presence_message || `@${user?.username}`}
-          </p>
-        </div>
-      </Button>
+      <PresenceQuickMenu />
 
       <div className="flex items-center">
         <Tooltip delay={0}>
